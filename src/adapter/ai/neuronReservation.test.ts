@@ -83,3 +83,43 @@ describe("atomic daily Neurons reservations", () => {
 		}
 	});
 });
+
+describe("account-path reservations count each recent reservation once", () => {
+	it("keeps two in-window reservations on the account path at their sum", async () => {
+		const { reserveNeuronBudget } = await import("./neuronReservation");
+		const sqlite = new DatabaseSync(":memory:");
+		for (const name of [
+			"0001_foundation.sql",
+			"0002_consultation.sql",
+			"0009_neuron_reservations.sql",
+			"0010_neuron_reservation_time.sql",
+		]) {
+			sqlite.exec(
+				readFileSync(
+					fileURLToPath(
+						new URL(`../../../migrations/${name}`, import.meta.url),
+					),
+					"utf8",
+				),
+			);
+		}
+		const database = createNodeSqliteDatabase(sqlite);
+		try {
+			const options = { limit: 9000, accountNeurons: 0 };
+			expect(await reserveNeuronBudget(database, 5000, today, options)).toBe(
+				true,
+			);
+			expect(await reserveNeuronBudget(database, 1000, today, options)).toBe(
+				true,
+			);
+			expect(await reserveNeuronBudget(database, 3000, today, options)).toBe(
+				true,
+			);
+			expect(await reserveNeuronBudget(database, 0.5, today, options)).toBe(
+				false,
+			);
+		} finally {
+			sqlite.close();
+		}
+	});
+});

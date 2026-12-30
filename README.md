@@ -43,7 +43,7 @@ The WAV files are not in this repository. Supply them to the walkthrough as desc
 ## Configuration
 
 - `AI_DAILY_NEURON_LIMIT`: daily estimated Neuron limit between 0 and 9000 (default 9000). Invalid or out-of-range values stop AI calls.
-- `AI_ACCOUNT_USAGE_ACCOUNT_ID`: Cloudflare account ID for account-wide Workers AI usage. Configure together with the token below; incomplete configuration stops AI calls.
+- `AI_ACCOUNT_USAGE_ACCOUNT_ID`: Cloudflare account ID for account-wide Workers AI usage. Configure together with the token below; incomplete configuration stops AI calls. Until both account settings are configured, the limit counts only the Neurons reserved by this application for sample consultations; it does not see other Workers AI usage in the Cloudflare account.
 - `AI_ACCOUNT_USAGE_TOKEN`: secret Cloudflare API token with permission to read account analytics. Store as a Worker secret, not in source control. When configured, an account usage query runs before each AI call; query failure stops the call.
 
 The account query and reservation estimates reduce the risk of exceeding the free allocation but cannot guarantee zero charges: other applications may consume Neurons between queries and Cloudflare analytics can be delayed. Usage resets at 00:00 UTC (09:00 Japan time). A limit of 0 keeps AI disabled after the reset as well.

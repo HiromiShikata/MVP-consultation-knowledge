@@ -51,9 +51,10 @@ export async function reserveNeuronBudget(
 		.prepare(`
 		INSERT INTO ai_neuron_reservations (utc_day, neurons, reserved_at)
 		SELECT ?, ?, ?
-		WHERE MAX(?, (SELECT COALESCE(SUM(neurons), 0) FROM ai_neuron_reservations WHERE utc_day = ?))
-			+ CASE WHEN ? THEN (SELECT COALESCE(SUM(neurons), 0) FROM ai_neuron_reservations WHERE reserved_at >= ? AND reserved_at <= ?) ELSE 0 END
-			+ ? <= ?
+		WHERE MAX(
+			? + CASE WHEN ? THEN (SELECT COALESCE(SUM(neurons), 0) FROM ai_neuron_reservations WHERE reserved_at >= ? AND reserved_at <= ?) ELSE 0 END,
+			(SELECT COALESCE(SUM(neurons), 0) FROM ai_neuron_reservations WHERE utc_day = ?)
+		) + ? <= ?
 		AND NOT EXISTS (
 			SELECT 1 FROM ai_usage_records, ai_neuron_budget_migration
 			WHERE created_at >= ? AND created_at < ? AND created_at < applied_at
@@ -66,10 +67,10 @@ export async function reserveNeuronBudget(
 			neurons,
 			nowIso,
 			accountNeurons ?? 0,
-			start,
 			accountNeurons === undefined ? 0 : 1,
 			recentStart,
 			nowIso,
+			start,
 			neurons,
 			limit,
 			start,
