@@ -51,7 +51,6 @@ describe("RecordingPanel", () => {
 	});
 });
 
-// Stands in for the browser's Audio so a test decides when a length probe loads or fails.
 class FakeAudio {
 	static created: FakeAudio[] = [];
 	preload = "";

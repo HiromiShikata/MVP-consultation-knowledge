@@ -58,7 +58,6 @@ const consultationOf = ({
 	capabilities: { canRecord: false, canReview },
 });
 
-// The API returns the original text only to a reviewer, as the contract states.
 const passagesOf = ({ canReview }: Fixture): PassagePage => ({
 	items: [
 		{
@@ -104,7 +103,6 @@ const routesOf = (fixture: Fixture): Record<string, unknown> => ({
 	"/api/speaker-options": { users: [{ id: "u-2", name: "架空の職員" }] },
 });
 
-// fetch is replaced by a fixed response per path; an unknown path answers 404.
 function stubApi(fixture: Fixture) {
 	const routes = routesOf(fixture);
 	const fetchStub = vi.fn(async (input: RequestInfo | URL) => {
@@ -120,8 +118,6 @@ function stubApi(fixture: Fixture) {
 	return fetchStub;
 }
 
-// getByText also matches the content of a textarea or an option, so the element's
-// ancestors are checked: a value shown as plain text has none of those controls.
 function expectPlainText(text: string) {
 	const element = screen.getByText(text);
 	expect(element.closest("textarea, input, select, option")).toBeNull();

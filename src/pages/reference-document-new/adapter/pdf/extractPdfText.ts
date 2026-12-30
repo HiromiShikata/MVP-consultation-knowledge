@@ -16,8 +16,6 @@ export type PdfTextExtraction =
 const isTextItem = (item: unknown): item is TextItem =>
 	typeof item === "object" && item !== null && "str" in item;
 
-// Reads the text layer of a PDF in the browser. A PDF without a text layer
-// (for example a scanned image) yields reason "noText".
 export async function extractPdfText(
 	data: ArrayBuffer,
 ): Promise<PdfTextExtraction> {

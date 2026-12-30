@@ -24,8 +24,6 @@ export function referenceDocumentNameFromFile(fileName: string): string {
 		.join("");
 }
 
-// The name follows the file until the user types a name of their own: a name
-// empty or still equal to the previous file's derived name is replaced.
 export function referenceDocumentNameAfterFileSelected(input: {
 	currentName: string;
 	previousFileName: string | null;

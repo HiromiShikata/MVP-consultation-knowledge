@@ -162,7 +162,6 @@ export default function ConsultationDetailPage({
 		(latest, passage) => Math.max(latest, passage.startMs),
 		0,
 	);
-	// Every chunk of the recording, in order; the player plays them as one recording.
 	const audioSrcs = useMemo(() => {
 		if (!canReview || recordingId === null) return [];
 		const count = Math.max(

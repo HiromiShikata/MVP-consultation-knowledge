@@ -1,10 +1,5 @@
 export const DAILY_NEURON_LIMIT = 9000;
 
-// https://developers.cloudflare.com/workers-ai/platform/pricing/
-// Whisper model page: https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/
-// $0.000513/minute / ($0.011/1000 neurons) = 46.63636...; round up.
-// https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
-// https://developers.cloudflare.com/workers-ai/models/embeddinggemma-2/
 const NEURONS_PER_AUDIO_MINUTE = 46.64;
 const NEURONS_PER_MILLION_GEMMA_INPUT_TOKENS = 9091;
 const NEURONS_PER_MILLION_GEMMA_OUTPUT_TOKENS = 27273;
@@ -53,8 +48,6 @@ export class ConsultationAiDailyLimitError extends Error {
 	}
 }
 
-// UTF-8 bytes overestimate token count for the actual serialized request; the
-// allowance covers the provider's chat template and per-input special tokens.
 export function estimateRequestNeurons(
 	operation: AiUsageOperation,
 	input: Record<string, unknown>,

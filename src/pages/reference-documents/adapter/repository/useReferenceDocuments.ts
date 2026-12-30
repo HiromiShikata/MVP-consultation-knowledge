@@ -98,7 +98,6 @@ export type ManageableOrganizationsState =
 	| { status: "failed" }
 	| { status: "ready"; organizations: ManageableOrganization[] };
 
-// The organizations a user may register a reference document into.
 export function useManageableReferenceDocumentOrganizations(
 	enabled: boolean,
 ): ManageableOrganizationsState {

@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openConsultationFromList, sampleConsultationRows, signInThroughLoginScreen } from "./ui-support";
 
-// The 128-second passage of the first sample consultation is the ninth passage of the list.
 const ninthPassageIndex = 9;
 const firstPassageIndex = 0;
 
@@ -70,7 +69,6 @@ test("the position slider seeks across chunks and playback continues into the ne
   await expect.poll(() => slider.getAttribute("max"), { timeout: 3000 }).toMatch(/^173\.7/);
 
   await slider.evaluate((element: HTMLInputElement) => {
-    // React tracks the value of a controlled input, so the change is set through the native setter.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, "59");
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -137,7 +135,6 @@ test("on a 320px phone the unreadable-audio message and its retry button stay re
   const retry = page.getByRole("button", { name: "もう一度読み込む" });
   await expect(retry).toBeVisible();
 
-  // Counts the distinct text lines a text element occupies, from the client rectangles of its text.
   const textLineCount = (locator: ReturnType<typeof page.locator>) =>
     locator.evaluate((element) => {
       const range = document.createRange();

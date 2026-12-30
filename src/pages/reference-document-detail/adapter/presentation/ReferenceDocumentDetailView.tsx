@@ -51,7 +51,6 @@ function AppLink({ href, children }: { href: string; children: string }) {
 	);
 }
 
-// Brings the cited paragraph into view when the page opens on it.
 const scrollIntoViewOnMount = (element: HTMLLIElement | null) => {
 	element?.scrollIntoView?.({ block: "center" });
 };

@@ -171,8 +171,6 @@ const findAllOccurrences = (text: string, name: string): number[] => {
 const MASK_SYSTEM_PROMPT =
 	'発言から個人の名前だけを抜き出し、JSON {"items":[{"passageId":string,"names":string[]}]} だけで返す。';
 
-// Each rule keeps one kind of error out of the summary: a lost wish, a later action given as
-// the reason, and a sentence the conversation never said.
 const SUMMARY_SYSTEM_PROMPT = [
 	'相談の発言から要点を作り、JSON {"desireText":string,"decisionText":string,"decisionReasonText":string,"nextActionText":string} だけで返す。',
 	"desireText には、お客様や御家族の希望（社員や家族の思いに関わるものを含む）を一つも落とさず入れる。",

@@ -35,7 +35,6 @@ const routes: Record<string, unknown> = {
 	"/api/questions": { items: [], total: 0, limit: 20, offset: 0 },
 };
 
-// fetch is replaced by a fixed response per path; an unknown path answers 404.
 function stubApi() {
 	vi.stubGlobal(
 		"fetch",

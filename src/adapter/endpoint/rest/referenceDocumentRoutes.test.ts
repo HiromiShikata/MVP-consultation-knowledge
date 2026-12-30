@@ -108,7 +108,6 @@ const grants: UserRoleGrant[] = [
 	{ userId: ownConsultationsUser.id, roleId: ownConsultationsRole.id },
 ];
 
-// One app holds every user's session, so each login gets its own token.
 function makeMultiUserApp() {
 	let sessionCount = 0;
 	const dependencies: KnowledgeDeps = {

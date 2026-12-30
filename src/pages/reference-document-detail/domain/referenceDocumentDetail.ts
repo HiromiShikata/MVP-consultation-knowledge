@@ -1,6 +1,5 @@
 export const REFERENCE_DOCUMENT_DETAIL_PAGE_SIZE = 20;
 
-// A passage number is the 1-based sequence of a paragraph.
 export function parsePassageParameter(raw: string | null): number | null {
 	if (raw === null || !/^[1-9]\d*$/.test(raw)) return null;
 	return Number(raw);
@@ -11,7 +10,6 @@ export function parseOffsetParameter(raw: string | null): number | null {
 	return Number(raw);
 }
 
-// The first paragraph offset of the page that contains the given passage.
 export function passageWindowOffsetOf(passage: number, limit: number): number {
 	return Math.floor((passage - 1) / limit) * limit;
 }

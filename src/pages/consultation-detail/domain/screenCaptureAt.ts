@@ -4,8 +4,6 @@ export type ScreenCaptureItem = {
 	url: string;
 };
 
-// The capture on screen at a passage's time: the latest capture whose offset is
-// not after the time, or the earliest capture when the time comes before all of them.
 export function screenCaptureAt(
 	captures: readonly ScreenCaptureItem[],
 	timeMs: number,

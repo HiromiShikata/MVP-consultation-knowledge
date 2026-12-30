@@ -49,7 +49,6 @@ const toEmbeddingVector = (text: string): number[] => {
 	FIXTURE_EMBEDDING_KEYWORDS.forEach((keyword, index) => {
 		vector[index] = text.includes(keyword) ? 1 : 0;
 	});
-	// The fixed sample statement and the question about that statement use different wording.
 	const statement = FIXTURE_EVIDENCE_TEXTS.get("qa-10");
 	const policy = FIXTURE_EVIDENCE_TEXTS.get("qa-15");
 	if (

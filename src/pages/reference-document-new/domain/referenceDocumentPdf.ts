@@ -7,7 +7,6 @@ export type PdfTextRun = {
 
 type PdfLine = { text: string; baselineY: number; fontHeight: number };
 
-// A vertical gap wider than this many font heights starts a new paragraph.
 const PARAGRAPH_GAP_IN_FONT_HEIGHTS = 1.8;
 
 function linesOfPage(runs: readonly PdfTextRun[]): PdfLine[] {
@@ -38,8 +37,6 @@ function linesOfPage(runs: readonly PdfTextRun[]): PdfLine[] {
 	return lines.filter((line) => line.text.trim() !== "");
 }
 
-// Paragraphs are split by blank vertical gaps and by page breaks. Lines inside
-// one paragraph stay on separate lines.
 export function paragraphsOfPdfPages(
 	pages: readonly (readonly PdfTextRun[])[],
 ): string[] {

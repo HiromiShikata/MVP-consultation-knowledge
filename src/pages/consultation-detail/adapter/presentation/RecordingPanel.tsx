@@ -8,15 +8,12 @@ import {
 } from "./recordingTimeline";
 
 export type RecordingPanelProps = {
-	// Chunk i (from 0) holds the recording from i times its chunk length, in order.
 	audioSrcs: readonly string[];
 	captionTextOf: (chunkIndex: number) => string;
-	// A time on the whole recording, in seconds.
 	seekSeconds: number | null;
 	screenSrc: string | null;
 };
 
-// Length of a chunk until its metadata has loaded; every chunk but the last is this long.
 const ASSUMED_CHUNK_SECONDS = 60;
 
 export default function RecordingPanel({
@@ -48,7 +45,6 @@ export default function RecordingPanel({
 			? 0
 			: (Math.min(positionSeconds, totalSeconds) / totalSeconds) * 100;
 
-	// The length of every chunk, read from its metadata before any of them plays.
 	useEffect(() => {
 		const probes = audioSrcs.map((src, index) => {
 			const probe = new Audio();
@@ -90,7 +86,6 @@ export default function RecordingPanel({
 		setChunkIndex(target.index);
 	};
 
-	// Only a new passage time moves the playback; re-renders and durations loading do not.
 	const appliedSeek = useRef<number | null>(null);
 	useEffect(() => {
 		if (seekSeconds === null || seekSeconds === appliedSeek.current) return;

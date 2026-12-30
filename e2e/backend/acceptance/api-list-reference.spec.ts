@@ -63,7 +63,6 @@ test("9.1-10 相談の一覧の counts は tab と q に関係なく、見られ
 
 test("9.1-11 一覧は limit と offset に従い、limit の上限は 100", async ({ signedIn }) => {
   const aoki = await signedIn("aoki");
-  // 相談担当 sees only its own consultations, so create enough of them for a second page.
   for (let index = 0; index < 2; index++)
     await createConsultation(aoki, {
       title: sampleTitle[1],

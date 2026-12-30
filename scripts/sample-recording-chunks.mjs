@@ -1,7 +1,3 @@
-// Splits a 16 kHz mono 16-bit WAV recording into the upload chunks the server accepts.
-// Each chunk is a complete WAV file of at most one minute, as the recording chunk
-// upload expects (see src/domain/usecase/consultationRecordingAudio.ts).
-
 export const CHUNK_DATA_BYTES = 1920000;
 const WAV_HEADER_BYTES = 44;
 const PCM_BYTES_PER_SAMPLE = 2;

@@ -2,8 +2,6 @@ export type RecordingEntry =
 	| { kind: "consent"; consentHref: string }
 	| { kind: "record"; recordHref: string; uploadHref: string };
 
-// The server accepts a recording only when at least one participant is present
-// and every participant has granted consent (E7), so the entry mirrors that rule.
 export function recordingEntryOf(input: {
 	basePath: string;
 	status: string;
