@@ -1,0 +1,7 @@
+@media (max-width: 900px) {
+	table.responsive-table td {
+		display: grid;
+		grid-template-columns: minmax(88px, 34%) 1fr;
+		gap: 8px;
+	}
+}

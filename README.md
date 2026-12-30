@@ -1,0 +1,39 @@
+# Consultation Knowledge
+
+A business web application for recording face-to-face consultations and answering questions with evidence from reviewed records. The app includes sign-in, tenant and organization settings, users and roles, consultation recording and review, reference documents, evidence-backed questions, and audit history. All example data is fictional.
+
+## Stack
+
+- TypeScript, React, Vite, Hono
+- Cloudflare Workers and D1 (SQLite)
+- Storybook, Vitest, Playwright, and Biome
+
+## Run locally
+
+Requirements: Node.js 22 or later and npm.
+
+```sh
+npm ci
+KNOWLEDGE_SEED_PASSWORD='<local sample password>' npm run setup:local
+PORT=8787 npm run start:local
+```
+
+Open `http://localhost:8787/login`. Invitations do not send email; the invitation screen provides a copyable link. The sample password is only for the local database.
+
+`setup:local` applies the D1 migrations and loads fictional sample users, consultations, and reference documents. `start:local` builds the frontend and runs the Worker locally on port 8787 (or `PORT`). To run the scripted sample walkthrough, keep the app running and use a second terminal. Run `KNOWLEDGE_SEED_PASSWORD='<local sample password>' npm run sample:local`; the walkthrough uses the same password as the seeded users. Set `SAMPLE_RECORDING_DIR` to a directory containing the three sample WAV recordings to use audio; otherwise it creates silent chunks.
+
+## Sample consultation audio
+
+The three sample recordings are synthetic. Each was generated from a scripted dialogue with the Kokoro-82M v1.0 text-to-speech model (model weights under Apache-2.0: https://huggingface.co/hexgrad/Kokoro-82M), using `kokoro-onnx` with `kokoro-v1.0.onnx` and `voices-v1.0.bin`. The staff speaker uses `jf_alpha`. Consultation 1 uses `jf_tebukuro` for speaker P1 and `jm_kumo` for speaker P2. Consultation 2 uses `jm_kumo` for speakers P1 and P2, with speaker P2's pitch lowered to 0.92 times. Consultation 3 uses `jf_gongitsune` for speaker P1. The audio is synthesized, not recorded from the voice sources, and is 16 kHz mono 16-bit PCM.
+
+Attribution: the voices `jf_tebukuro`, `jf_gongitsune` and `jm_kumo` were trained in part on the Koniwa `tnc` corpus, which is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.ja), and whose original voice sources are listed on the corpus page. Sources: [Koniwa](https://github.com/koniwa/koniwa) and [VOICES.md](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md). Any display or distribution of the sample audio must keep this credit.
+
+The WAV files are not in this repository; register them by uploading them in the recording panel of a consultation detail screen.
+
+## Commands
+
+- `npm run typecheck`: TypeScript check
+- `npm run lint`: Biome check
+- `npm test`: Vitest suite
+- `npm run storybook`: Storybook on port 6006
+- `npm run build-storybook`: static Storybook build

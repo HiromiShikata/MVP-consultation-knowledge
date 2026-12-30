@@ -1,0 +1,29 @@
+@media (max-width: 640px) {
+	.consultation-list-table thead {
+		display: none;
+	}
+	.consultation-list-table,
+	.consultation-list-table tbody,
+	.consultation-list-table tr,
+	.consultation-list-table td {
+		display: block;
+		width: 100%;
+	}
+	.consultation-list-table tr {
+		border-bottom: 1px solid var(--color-border);
+		padding: 8px 0;
+	}
+	.ui-table.consultation-list-table td {
+		display: grid;
+		grid-template-columns: 4.5em minmax(0, 1fr);
+		align-items: baseline;
+		gap: 8px;
+		border: none;
+		padding: 4px 0;
+	}
+	.ui-table.consultation-list-table td::before {
+		content: attr(data-label);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-small);
+	}
+}

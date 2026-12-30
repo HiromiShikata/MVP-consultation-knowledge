@@ -1,0 +1,24 @@
+.consultation-list-pager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	margin-top: var(--space-4);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-small);
+}
+
+.consultation-list-pager-buttons {
+	display: flex;
+	gap: var(--space-2);
+}
+
+.consultation-list-pager .ui-button {
+	text-decoration: none;
+	padding: var(--space-2) var(--space-4);
+}
+
+.consultation-list-pager [aria-disabled="true"] {
+	opacity: 0.45;
+}

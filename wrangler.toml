@@ -1,0 +1,24 @@
+name = "knowledge-foundation"
+main = "worker.ts"
+compatibility_date = "2026-12-25"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "knowledge-foundation"
+database_id = "local-only"
+migrations_dir = "migrations"
+
+[vars]
+AI_MODE = "fixture"
+
+[[r2_buckets]]
+binding = "OBJECTS"
+bucket_name = "knowledge-foundation-objects"
+
+[triggers]
+crons = ["0 17 * * *"]

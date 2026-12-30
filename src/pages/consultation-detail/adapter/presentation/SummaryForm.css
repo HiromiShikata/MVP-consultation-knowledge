@@ -1,0 +1,56 @@
+.summary-form {
+	display: grid;
+	gap: 12px;
+}
+
+.summary-form > label {
+	display: grid;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--color-text-muted);
+}
+
+.summary-form textarea {
+	min-height: 64px;
+}
+
+@media (min-width: 960px) {
+	.summary-form {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	.summary-form > button {
+		grid-column: 1 / -1;
+		justify-self: end;
+	}
+}
+
+.summary-text {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+}
+
+.summary-text > div {
+	display: grid;
+	gap: 6px;
+}
+
+.summary-text dt {
+	font-size: 13px;
+	color: var(--color-text-muted);
+}
+
+.summary-text dd {
+	margin: 0;
+	white-space: pre-wrap;
+	line-height: 1.6;
+}
+
+@media (min-width: 960px) {
+	.summary-text {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		align-items: start;
+	}
+}

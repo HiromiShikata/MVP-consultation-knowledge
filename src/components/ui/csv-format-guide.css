@@ -1,0 +1,9 @@
+.csv-format-guide {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-4);
+	margin-bottom: var(--space-5);
+}
+.csv-format-guide .ui-table {
+	width: 100%;
+}

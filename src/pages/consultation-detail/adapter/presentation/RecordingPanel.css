@@ -1,0 +1,147 @@
+.recording-panel {
+	display: grid;
+	gap: 12px;
+}
+
+/* Keep the complete screen capture at the width of the player. */
+.recording-screen-frame {
+	display: grid;
+	place-items: center;
+	min-height: 160px;
+	overflow: hidden;
+	border: 1px solid var(--color-border);
+	border-radius: 8px;
+	background: var(--color-surface-muted);
+}
+
+.recording-screen {
+	display: block;
+	width: 100%;
+	height: auto;
+	object-fit: contain;
+}
+
+.recording-screen-empty {
+	color: var(--color-text-muted);
+	font-size: 14px;
+}
+
+.recording-panel audio {
+	width: 100%;
+}
+
+.recording-player {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+
+.recording-player-button {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1px solid var(--color-primary);
+	border-radius: 8px;
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.recording-player-slider {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	appearance: none;
+	background: transparent;
+	cursor: pointer;
+}
+
+.recording-player-slider::-webkit-slider-runnable-track {
+	height: 6px;
+	border-radius: 3px;
+	background: linear-gradient(
+		to right,
+		var(--color-primary) var(--recording-progress),
+		var(--color-progress-track) var(--recording-progress)
+	);
+}
+
+.recording-player-slider::-webkit-slider-thumb {
+	appearance: none;
+	width: 20px;
+	height: 20px;
+	margin-top: -7px;
+	border: 2px solid var(--color-surface);
+	border-radius: 50%;
+	background: var(--color-primary);
+}
+
+.recording-player-slider::-moz-range-track {
+	height: 6px;
+	border-radius: 3px;
+	background: linear-gradient(
+		to right,
+		var(--color-primary) var(--recording-progress),
+		var(--color-progress-track) var(--recording-progress)
+	);
+}
+
+.recording-player-slider::-moz-range-thumb {
+	width: 20px;
+	height: 20px;
+	border: 2px solid var(--color-surface);
+	border-radius: 50%;
+	background: var(--color-primary);
+}
+
+.recording-player-time {
+	flex: none;
+	color: var(--color-text-muted);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.recording-player-loading {
+	color: var(--color-text-muted);
+}
+
+.recording-player:has(> .recording-player-error) {
+	flex-wrap: wrap;
+}
+
+.recording-player-error {
+	display: flex;
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	color: var(--color-danger);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.recording-player-retry {
+	flex: none;
+	min-height: 44px;
+	white-space: nowrap;
+	padding: 0 14px;
+	border: 1px solid var(--color-primary);
+	border-radius: 8px;
+	background: var(--color-surface);
+	color: var(--color-primary);
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}

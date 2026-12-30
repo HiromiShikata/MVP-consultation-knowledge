@@ -1,0 +1,73 @@
+.reference-document-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 8px 16px;
+	margin: 16px 0;
+}
+
+.reference-document-facts > div {
+	min-width: 0;
+}
+
+.reference-document-facts dt {
+	font-size: 12px;
+	color: #5b6777;
+}
+
+.reference-document-facts dd {
+	margin: 0;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+
+.reference-passage-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 8px;
+}
+
+.reference-passage {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid #d9e0ea;
+	border-radius: 8px;
+	background: #ffffff;
+}
+
+.reference-passage p {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.reference-passage-number {
+	font-size: 12px;
+	color: #5b6777;
+}
+
+.reference-passage.is-highlighted {
+	border-color: #2f5e9e;
+	box-shadow: 0 0 0 2px #2f5e9e;
+	background: #eef4fb;
+}
+
+.reference-passage-pager {
+	display: flex;
+	gap: 16px;
+	margin-top: 16px;
+}
+
+.reference-document-range {
+	font-size: 12px;
+	color: #5b6777;
+}
+
+@media (max-width: 480px) {
+	.reference-passage {
+		grid-template-columns: 1fr;
+	}
+}

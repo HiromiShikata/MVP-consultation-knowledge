@@ -1,0 +1,70 @@
+.passage-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.passage-item {
+	padding: 10px 12px;
+	border-left: 3px solid transparent;
+	border-bottom: 1px solid var(--color-divider);
+}
+
+.passage-item[aria-current="true"] {
+	background: var(--color-surface-selected);
+	border-left-color: var(--color-primary);
+}
+
+.passage-item > div {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.passage-time {
+	background: none;
+	border: 0;
+	padding: 0;
+	min-width: 44px;
+	font-size: 12px;
+	color: var(--color-text-muted);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.passage-item > p {
+	margin: 6px 0 0;
+	line-height: 1.6;
+}
+
+.passage-item > p:not(.passage-note) {
+	cursor: pointer;
+}
+
+.passage-note {
+	margin: 6px 0 0;
+	font-size: 13px;
+	color: var(--color-text-muted);
+	white-space: pre-wrap;
+}
+
+.passage-text-editor {
+	margin-top: 6px;
+}
+
+.passage-text-editor > label {
+	display: grid;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--color-text-muted);
+}
+
+.passage-text-editor textarea {
+	min-height: 64px;
+}
+
+.passage-text-editor > div {
+	display: flex;
+	gap: 8px;
+	margin-top: 8px;
+}
