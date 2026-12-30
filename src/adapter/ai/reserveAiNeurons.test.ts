@@ -12,12 +12,19 @@ function makeInput(
 		db,
 		neurons: 10,
 		now,
-		limit: 9000,
+		limitSetting: "9000",
 		accountId: "account-under-test",
 		token: "token-under-test",
 		...overrides,
 	};
 }
+
+const incompleteAccountMessage = "AI account usage settings are incomplete";
+const incompleteAccountDetail =
+	"set both AI_ACCOUNT_USAGE_ACCOUNT_ID and AI_ACCOUNT_USAGE_TOKEN";
+const invalidLimitMessage = "AI daily neuron limit setting is invalid";
+const invalidLimitDetail =
+	"AI_DAILY_NEURON_LIMIT must be a number from 0 to 9000";
 
 function makeDeps(
 	overrides: {
@@ -38,26 +45,66 @@ function makeDeps(
 
 describe("reserveAiNeurons", () => {
 	it.each([
-		{
-			name: "limit is 0",
-			input: makeInput({ limit: 0 }),
-		},
-		{
-			name: "only accountId is given",
-			input: makeInput({ token: undefined }),
-		},
-		{
-			name: "only token is given",
-			input: makeInput({ accountId: undefined }),
-		},
-	])("returns false without calling anything when $name", async ({ input }) => {
-		const deps = makeDeps();
+		{ name: "limit is an explicit 0", limitSetting: "0" },
+		{ name: "limit is blank", limitSetting: "" },
+	])(
+		"returns false silently without calling anything when $name",
+		async ({ limitSetting }) => {
+			const deps = makeDeps();
 
-		expect(await reserveAiNeurons(input, deps)).toBe(false);
-		expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
-		expect(deps.reserveNeuronBudget).not.toHaveBeenCalled();
-		expect(deps.logError).not.toHaveBeenCalled();
-	});
+			expect(await reserveAiNeurons(makeInput({ limitSetting }), deps)).toBe(
+				false,
+			);
+			expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
+			expect(deps.reserveNeuronBudget).not.toHaveBeenCalled();
+			expect(deps.logError).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		{ name: "only accountId is given", overrides: { token: undefined } },
+		{ name: "only token is given", overrides: { accountId: undefined } },
+	])(
+		"logs the incomplete account settings and returns false without reading or reserving when $name",
+		async ({ overrides }) => {
+			const deps = makeDeps();
+
+			expect(await reserveAiNeurons(makeInput(overrides), deps)).toBe(false);
+			expect(deps.logError).toHaveBeenCalledTimes(1);
+			expect(deps.logError).toHaveBeenCalledWith(
+				incompleteAccountMessage,
+				incompleteAccountDetail,
+			);
+			const [, detail] = deps.logError.mock.calls[0] ?? [];
+			expect(detail).not.toContain("token-under-test");
+			expect(detail).not.toContain("account-under-test");
+			expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
+			expect(deps.reserveNeuronBudget).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		{ name: "a non-numeric word", limitSetting: "9k" },
+		{ name: "a value above 9000", limitSetting: "9001" },
+		{ name: "a negative value", limitSetting: "-1" },
+		{ name: "a padded non-numeric value", limitSetting: " x " },
+	])(
+		"logs the invalid limit setting and returns false when the limit is $name",
+		async ({ limitSetting }) => {
+			const deps = makeDeps();
+
+			expect(await reserveAiNeurons(makeInput({ limitSetting }), deps)).toBe(
+				false,
+			);
+			expect(deps.logError).toHaveBeenCalledTimes(1);
+			expect(deps.logError).toHaveBeenCalledWith(
+				invalidLimitMessage,
+				invalidLimitDetail,
+			);
+			expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
+			expect(deps.reserveNeuronBudget).not.toHaveBeenCalled();
+		},
+	);
 
 	it.each([{ reserved: true }, { reserved: false }])(
 		"passes the account usage to the budget reservation and returns its result when reserved is $reserved",
@@ -78,22 +125,28 @@ describe("reserveAiNeurons", () => {
 		},
 	);
 
-	it("reserves without account usage when no account is configured", async () => {
-		const deps = makeDeps();
+	it.each([
+		{ name: "the limit setting is undefined", limitSetting: undefined },
+		{ name: "the limit setting is 9000", limitSetting: "9000" },
+	])(
+		"reserves with the default limit 9000 and no account usage when $name and no account is configured",
+		async ({ limitSetting }) => {
+			const deps = makeDeps();
 
-		expect(
-			await reserveAiNeurons(
-				makeInput({ accountId: undefined, token: undefined }),
-				deps,
-			),
-		).toBe(true);
-		expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
-		expect(deps.reserveNeuronBudget).toHaveBeenCalledWith(db, 10, now, {
-			limit: 9000,
-			accountNeurons: undefined,
-		});
-		expect(deps.logError).not.toHaveBeenCalled();
-	});
+			expect(
+				await reserveAiNeurons(
+					makeInput({ accountId: undefined, token: undefined, limitSetting }),
+					deps,
+				),
+			).toBe(true);
+			expect(deps.readAccountNeuronUsage).not.toHaveBeenCalled();
+			expect(deps.reserveNeuronBudget).toHaveBeenCalledWith(db, 10, now, {
+				limit: 9000,
+				accountNeurons: undefined,
+			});
+			expect(deps.logError).not.toHaveBeenCalled();
+		},
+	);
 
 	it("logs the account usage read error message without the token, fails closed and does not reserve", async () => {
 		const deps = makeDeps({

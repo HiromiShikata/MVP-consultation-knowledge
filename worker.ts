@@ -34,10 +34,7 @@ import {
 	createConsultationAi,
 	parseConsultationAiMode,
 } from "./src/adapter/ai/createConsultationAi";
-import {
-	parseDailyNeuronLimit,
-	reserveNeuronBudget,
-} from "./src/adapter/ai/neuronReservation";
+import { reserveNeuronBudget } from "./src/adapter/ai/neuronReservation";
 import { readAccountNeuronUsage } from "./src/adapter/ai/accountNeuronUsage";
 import { reserveAiNeurons } from "./src/adapter/ai/reserveAiNeurons";
 import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
@@ -96,7 +93,7 @@ function createDeps(env: Bindings): AppDeps {
 									db: env.DB,
 									neurons,
 									now: new Date().toISOString(),
-									limit: parseDailyNeuronLimit(env.AI_DAILY_NEURON_LIMIT),
+									limitSetting: env.AI_DAILY_NEURON_LIMIT,
 									accountId: env.AI_ACCOUNT_USAGE_ACCOUNT_ID,
 									token: env.AI_ACCOUNT_USAGE_TOKEN,
 								},

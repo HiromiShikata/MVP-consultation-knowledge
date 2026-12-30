@@ -1,12 +1,15 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { readAccountNeuronUsage } from "./accountNeuronUsage";
-import type { reserveNeuronBudget } from "./neuronReservation";
+import {
+	parseDailyNeuronLimit,
+	type reserveNeuronBudget,
+} from "./neuronReservation";
 
 export type ReserveAiNeuronsInput = {
 	db: D1Database;
 	neurons: number;
 	now: string;
-	limit: number;
+	limitSetting: string | undefined;
 	accountId: string | undefined;
 	token: string | undefined;
 };
@@ -21,13 +24,29 @@ export async function reserveAiNeurons(
 	input: ReserveAiNeuronsInput,
 	deps: ReserveAiNeuronsDeps,
 ): Promise<boolean> {
-	const { db, neurons, now, limit, accountId, token } = input;
+	const { db, neurons, now, limitSetting, accountId, token } = input;
+	const limit = parseDailyNeuronLimit(limitSetting);
+	if (limitSetting !== undefined) {
+		const trimmed = limitSetting.trim();
+		if (trimmed !== "" && trimmed !== "0" && limit === 0) {
+			deps.logError(
+				"AI daily neuron limit setting is invalid",
+				"AI_DAILY_NEURON_LIMIT must be a number from 0 to 9000",
+			);
+			return false;
+		}
+	}
 	if (limit === 0) return false;
 	if (
 		(accountId !== undefined || token !== undefined) &&
 		(!accountId || !token)
-	)
+	) {
+		deps.logError(
+			"AI account usage settings are incomplete",
+			"set both AI_ACCOUNT_USAGE_ACCOUNT_ID and AI_ACCOUNT_USAGE_TOKEN",
+		);
 		return false;
+	}
 	try {
 		const accountNeurons =
 			accountId && token
