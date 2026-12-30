@@ -28,7 +28,7 @@ export async function reserveAiNeurons(
 	const limit = parseDailyNeuronLimit(limitSetting);
 	if (limitSetting !== undefined) {
 		const trimmed = limitSetting.trim();
-		if (trimmed !== "" && trimmed !== "0" && limit === 0) {
+		if (limit === 0 && !(trimmed !== "" && Number(trimmed) === 0)) {
 			deps.logError(
 				"AI daily neuron limit setting is invalid",
 				"AI_DAILY_NEURON_LIMIT must be a number from 0 to 9000",

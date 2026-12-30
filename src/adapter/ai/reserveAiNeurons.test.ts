@@ -46,7 +46,7 @@ function makeDeps(
 describe("reserveAiNeurons", () => {
 	it.each([
 		{ name: "limit is an explicit 0", limitSetting: "0" },
-		{ name: "limit is blank", limitSetting: "" },
+		{ name: "limit is 0.0", limitSetting: "0.0" },
 	])(
 		"returns false silently without calling anything when $name",
 		async ({ limitSetting }) => {
@@ -88,6 +88,7 @@ describe("reserveAiNeurons", () => {
 		{ name: "a value above 9000", limitSetting: "9001" },
 		{ name: "a negative value", limitSetting: "-1" },
 		{ name: "a padded non-numeric value", limitSetting: " x " },
+		{ name: "limit is blank", limitSetting: "" },
 	])(
 		"logs the invalid limit setting and returns false when the limit is $name",
 		async ({ limitSetting }) => {
