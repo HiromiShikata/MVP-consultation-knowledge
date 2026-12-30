@@ -39,6 +39,7 @@ import {
 	reserveNeuronBudget,
 } from "./src/adapter/ai/neuronReservation";
 import { readAccountNeuronUsage } from "./src/adapter/ai/accountNeuronUsage";
+import { reserveAiNeurons } from "./src/adapter/ai/reserveAiNeurons";
 import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
@@ -89,30 +90,22 @@ function createDeps(env: Bindings): AppDeps {
 			mode === "workersAi" && env.AI
 				? {
 						run: env.AI.run.bind(env.AI),
-						reserveNeurons: async (neurons) => {
-							const limit = parseDailyNeuronLimit(env.AI_DAILY_NEURON_LIMIT);
-							if (limit === 0) return false;
-							const now = new Date().toISOString();
-							const accountId = env.AI_ACCOUNT_USAGE_ACCOUNT_ID;
-							const token = env.AI_ACCOUNT_USAGE_TOKEN;
-							if (
-								(accountId !== undefined || token !== undefined) &&
-								(!accountId || !token)
-							)
-								return false;
-							try {
-								const accountNeurons =
-									accountId && token
-										? await readAccountNeuronUsage(accountId, token, now)
-										: undefined;
-								return await reserveNeuronBudget(env.DB, neurons, now, {
-									limit,
-									accountNeurons,
-								});
-							} catch {
-								return false;
-							}
-						},
+						reserveNeurons: (neurons) =>
+							reserveAiNeurons(
+								{
+									db: env.DB,
+									neurons,
+									now: new Date().toISOString(),
+									limit: parseDailyNeuronLimit(env.AI_DAILY_NEURON_LIMIT),
+									accountId: env.AI_ACCOUNT_USAGE_ACCOUNT_ID,
+									token: env.AI_ACCOUNT_USAGE_TOKEN,
+								},
+								{
+									readAccountNeuronUsage,
+									reserveNeuronBudget,
+									logError: (message, detail) => console.error(message, detail),
+								},
+							),
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,
