@@ -16,7 +16,6 @@ import {
 	FIXTURE_EMBEDDING_KEYWORDS,
 	FIXTURE_EVIDENCE_TEXTS,
 	FIXTURE_MASK_PERSON_NAMES,
-	FIXTURE_SEGMENT_MS,
 	FIXTURE_SUMMARIES,
 	FIXTURE_TRANSCRIPTS,
 } from "./fixtureData";
@@ -88,7 +87,7 @@ export class FixtureConsultationAi implements ConsultationAi {
 					const startMs = utterance.startMs - input.window.startMs;
 					return {
 						startMs,
-						endMs: startMs + FIXTURE_SEGMENT_MS,
+						endMs: utterance.endMs - input.window.startMs,
 						text: utterance.text,
 					};
 				}),

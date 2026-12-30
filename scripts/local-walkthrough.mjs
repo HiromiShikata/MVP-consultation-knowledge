@@ -5,14 +5,19 @@ import { join } from "node:path";
 import { splitWavIntoChunks } from "./sample-recording-chunks.mjs";
 
 const BASE_URL = process.env.LOCAL_BASE_URL ?? "http://127.0.0.1:8787";
-const PASSWORD = process.env.KNOWLEDGE_SEED_PASSWORD;
+const PASSWORD = process.env.SAMPLE_PASSWORD_FILE
+	? readFileSync(process.env.SAMPLE_PASSWORD_FILE, "utf8").replace(/\r?\n$/, "")
+	: process.env.KNOWLEDGE_SEED_PASSWORD;
+const KEEP = process.env.SAMPLE_KEEP === "1";
 const PERSIST_TO = process.env.KNOWLEDGE_PERSIST_TO;
 const SAMPLE_RECORDING_DIR = process.env.SAMPLE_RECORDING_DIR;
 const DATABASE_NAME = "knowledge-foundation";
 const CHUNK_DATA_BYTES = 1920000;
 
 if (!PASSWORD)
-	throw new Error("KNOWLEDGE_SEED_PASSWORD is required (the seed password).");
+	throw new Error(
+		"SAMPLE_PASSWORD_FILE or KNOWLEDGE_SEED_PASSWORD is required.",
+	);
 
 const ids = {
 	organizationHeadConsult: "organization-head-consult",
@@ -30,7 +35,7 @@ const accounts = {
 	aoki: "aoki@example.com",
 	nishimura: "nishimura@example.com",
 	osawa: "osawa@example.com",
-	owner: "owner@example.com",
+	owner: process.env.SAMPLE_USER ?? "owner@example.com",
 	otherUser: "other@example.com",
 };
 
@@ -51,12 +56,14 @@ const samples = sampleData.scripts.map((script, index) => {
 	)?.speaker;
 	return {
 		title: script.title,
+		recordingFile: `${script.id}.wav`,
+		durationMs: script.duration_ms,
 		scheduledAt: `${script.date}T10:00:00.000Z`,
 		assignee: staffAssignments[index],
 		organizationId:
 			index === 1 ? ids.organizationWestConsult : ids.organizationHeadConsult,
 		participants: [customerName],
-		chunks: Math.ceil(Math.max(...script.timing_ms) / 60000),
+		chunks: Math.ceil(script.duration_ms / 60000),
 		liveSource: index === 0,
 		summary: {
 			desireText: summary.request,
@@ -151,10 +158,10 @@ const call = async (session, method, path, options = {}) => {
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
-const wavChunk = () => {
+const wavChunk = (dataBytes = CHUNK_DATA_BYTES) => {
 	const header = Buffer.alloc(44);
 	header.write("RIFF", 0);
-	header.writeUInt32LE(36 + CHUNK_DATA_BYTES, 4);
+	header.writeUInt32LE(36 + dataBytes, 4);
 	header.write("WAVE", 8);
 	header.write("fmt ", 12);
 	header.writeUInt32LE(16, 16);
@@ -165,29 +172,47 @@ const wavChunk = () => {
 	header.writeUInt16LE(2, 32);
 	header.writeUInt16LE(16, 34);
 	header.write("data", 36);
-	header.writeUInt32LE(CHUNK_DATA_BYTES, 40);
-	return Buffer.concat([header, Buffer.alloc(CHUNK_DATA_BYTES)]);
+	header.writeUInt32LE(dataBytes, 40);
+	return Buffer.concat([header, Buffer.alloc(dataBytes)]);
 };
 
 const jpeg = (sequence) =>
 	readFileSync(
 		new URL(
 			sequence === 1
-				? "./sample-screen-capture.jpg"
-				: "./sample-screen-capture-2.jpg",
+				? "./sample-screen-capture-2.jpg"
+				: "./sample-screen-capture.jpg",
 			import.meta.url,
 		),
 	);
 
 const sampleChunkBodies = (sample) => {
-	if (SAMPLE_RECORDING_DIR === undefined || sample.recordingFile === undefined)
-		return Array.from({ length: sample.chunks }, () => wavChunk());
-	const chunks = splitWavIntoChunks(
-		readFileSync(join(SAMPLE_RECORDING_DIR, sample.recordingFile)),
-	);
+	const silent = () =>
+		Array.from({ length: sample.chunks }, (_, index) => {
+			const ms = Math.min(60000, sample.durationMs - index * 60000);
+			return wavChunk(Math.round((ms * 32) / 2) * 2);
+		});
+	if (SAMPLE_RECORDING_DIR === undefined) return silent();
+	let recording;
+	try {
+		recording = readFileSync(join(SAMPLE_RECORDING_DIR, sample.recordingFile));
+	} catch (error) {
+		if (error.code !== "ENOENT") throw error;
+		console.warn(`${sample.recordingFile} is missing: using silence.`);
+		return silent();
+	}
+	const chunks = splitWavIntoChunks(recording);
 	if (chunks.length !== sample.chunks)
 		throw new Error(
 			`${sample.recordingFile} makes ${chunks.length} chunks, not ${sample.chunks}`,
+		);
+	const pcmBytes = chunks.reduce(
+		(total, chunk) => total + chunk.length - 44,
+		0,
+	);
+	if (Math.abs(pcmBytes / 32 - sample.durationMs) > 1)
+		throw new Error(
+			`${sample.recordingFile} duration does not match the sample script`,
 		);
 	return chunks;
 };
@@ -263,8 +288,8 @@ const recordConsultation = async (
 	}
 	if (source === "live") {
 		for (const [sequence, offsetMs] of [
-			[1, 0],
-			[2, 60000],
+			[1, sampleData.scripts[0].timing_ms[4]],
+			[2, sampleData.scripts[0].timing_ms[12]],
 		]) {
 			const body = jpeg(sequence);
 			const capture = await call(
@@ -472,6 +497,10 @@ const main = async () => {
 			"SAMPLE_RECORDING_DIR is not set: the sample recordings are silent.",
 		);
 	const health = await call({ cookie: "" }, "GET", "/api/health");
+	if (health.status !== 200 || health.json?.aiMode !== "fixture")
+		throw new Error(
+			"The target must be in fixture AI mode before inserting the sample.",
+		);
 	check(
 		"E0 health reports the AI mode",
 		health.status === 200 && health.json.aiMode === "fixture",
@@ -482,7 +511,7 @@ const main = async () => {
 	const nishimura = await login(accounts.nishimura);
 	const osawa = await login(accounts.osawa);
 	const owner = await login(accounts.owner);
-	const otherUser = await login(accounts.otherUser);
+	const otherUser = KEEP ? null : await login(accounts.otherUser);
 
 	const documentIds = [];
 	for (const document of referenceDocuments) {
@@ -668,113 +697,117 @@ const main = async () => {
 		String(conflictCount),
 	);
 
-	const expiringCreated = await createConsultation(aoki, {
-		title: "保存期間の確認",
-		assigneeUserId: ids.userAoki,
-		organizationId: samples[0].organizationId,
-		participants: samples[0].participants,
-		referenceDocumentIds: [],
-	});
-	if (expiringCreated.status !== 201)
-		throw new Error(`expiring consultation: status ${expiringCreated.status}`);
-	const expiring = expiringCreated.json;
-	runWrangler([
-		"--command",
-		`UPDATE consultations SET retention_until_at = '2020-01-01T00:00:00.000Z' WHERE id = '${expiring.id}'`,
-	]);
-	const purgeRun = await fetch(`${BASE_URL}/__scheduled?cron=0+17+*+*+*`);
-	check(
-		"E-purge the scheduled purge runs",
-		purgeRun.status === 200,
-		`status ${purgeRun.status}`,
-	);
-	const purged = await call(aoki, "GET", `/api/consultations/${expiring.id}`);
-	check(
-		"E-purge removes the expired consultation",
-		purged.status === 404,
-		`status ${purged.status}`,
-	);
-	const kept = await call(
-		aoki,
-		"GET",
-		`/api/consultations/${confirmedIds[0].id}`,
-	);
-	check(
-		"E-purge keeps consultations not yet expired",
-		kept.status === 200,
-		`status ${kept.status}`,
-	);
+	if (!KEEP) {
+		const expiringCreated = await createConsultation(aoki, {
+			title: "保存期間の確認",
+			assigneeUserId: ids.userAoki,
+			organizationId: samples[0].organizationId,
+			participants: samples[0].participants,
+			referenceDocumentIds: [],
+		});
+		if (expiringCreated.status !== 201)
+			throw new Error(
+				`expiring consultation: status ${expiringCreated.status}`,
+			);
+		const expiring = expiringCreated.json;
+		runWrangler([
+			"--command",
+			`UPDATE consultations SET retention_until_at = '2020-01-01T00:00:00.000Z' WHERE id = '${expiring.id}'`,
+		]);
+		const purgeRun = await fetch(`${BASE_URL}/__scheduled?cron=0+17+*+*+*`);
+		check(
+			"E-purge the scheduled purge runs",
+			purgeRun.status === 200,
+			`status ${purgeRun.status}`,
+		);
+		const purged = await call(aoki, "GET", `/api/consultations/${expiring.id}`);
+		check(
+			"E-purge removes the expired consultation",
+			purged.status === 404,
+			`status ${purged.status}`,
+		);
+		const kept = await call(
+			aoki,
+			"GET",
+			`/api/consultations/${confirmedIds[0].id}`,
+		);
+		check(
+			"E-purge keeps consultations not yet expired",
+			kept.status === 200,
+			`status ${kept.status}`,
+		);
 
-	const isolatedConsultation = await createConsultation(otherUser, {
-		title: "別のテナントの相談",
-		assigneeUserId: ids.userIsolated,
-		organizationId: ids.organizationIsolated,
-		participants: ["D 家 担当A"],
-	});
-	check(
-		"E2 another tenant registers its own consultation",
-		isolatedConsultation.status === 201,
-		`status ${isolatedConsultation.status}`,
-	);
-	const otherUserDetail = await call(
-		otherUser,
-		"GET",
-		`/api/consultations/${confirmedIds[0].id}`,
-	);
-	check(
-		"tenant isolation: another tenant cannot read a consultation by id",
-		otherUserDetail.status === 404,
-		`status ${otherUserDetail.status}`,
-	);
-	const otherUserList = await call(
-		otherUser,
-		"GET",
-		"/api/consultations?limit=100&offset=0",
-	);
-	const otherUserSeesOurs = otherUserList.json.items.some((item) =>
-		confirmedIds.some((ours) => ours.id === item.id),
-	);
-	check(
-		"tenant isolation: another tenant's consultation list omits our consultations",
-		otherUserList.status === 200 && !otherUserSeesOurs,
-		`status ${otherUserList.status}`,
-	);
-	const ourList = await call(
-		aoki,
-		"GET",
-		"/api/consultations?limit=100&offset=0",
-	);
-	const ourSeesIsolated = ourList.json.items.some(
-		(item) => item.id === isolatedConsultation.json.id,
-	);
-	check(
-		"tenant isolation: our list omits another tenant's consultation",
-		ourList.status === 200 && !ourSeesIsolated,
-		`status ${ourList.status}`,
-	);
-	const otherUserDocs = await call(
-		otherUser,
-		"GET",
-		"/api/reference-documents?limit=100&offset=0",
-	);
-	const otherUserSeesDocs = otherUserDocs.json.items.some((item) =>
-		documentIds.includes(item.id),
-	);
-	check(
-		"tenant isolation: another tenant's reference list omits our documents",
-		otherUserDocs.status === 200 && !otherUserSeesDocs,
-		`status ${otherUserDocs.status}`,
-	);
-	const otherUserDoc = await call(
-		otherUser,
-		"GET",
-		`/api/reference-documents/${documentIds[0]}`,
-	);
-	check(
-		"tenant isolation: another tenant cannot read our document by id",
-		otherUserDoc.status === 404,
-		`status ${otherUserDoc.status}`,
-	);
+		const isolatedConsultation = await createConsultation(otherUser, {
+			title: "別のテナントの相談",
+			assigneeUserId: ids.userIsolated,
+			organizationId: ids.organizationIsolated,
+			participants: ["D 家 担当A"],
+		});
+		check(
+			"E2 another tenant registers its own consultation",
+			isolatedConsultation.status === 201,
+			`status ${isolatedConsultation.status}`,
+		);
+		const otherUserDetail = await call(
+			otherUser,
+			"GET",
+			`/api/consultations/${confirmedIds[0].id}`,
+		);
+		check(
+			"tenant isolation: another tenant cannot read a consultation by id",
+			otherUserDetail.status === 404,
+			`status ${otherUserDetail.status}`,
+		);
+		const otherUserList = await call(
+			otherUser,
+			"GET",
+			"/api/consultations?limit=100&offset=0",
+		);
+		const otherUserSeesOurs = otherUserList.json.items.some((item) =>
+			confirmedIds.some((ours) => ours.id === item.id),
+		);
+		check(
+			"tenant isolation: another tenant's consultation list omits our consultations",
+			otherUserList.status === 200 && !otherUserSeesOurs,
+			`status ${otherUserList.status}`,
+		);
+		const ourList = await call(
+			aoki,
+			"GET",
+			"/api/consultations?limit=100&offset=0",
+		);
+		const ourSeesIsolated = ourList.json.items.some(
+			(item) => item.id === isolatedConsultation.json.id,
+		);
+		check(
+			"tenant isolation: our list omits another tenant's consultation",
+			ourList.status === 200 && !ourSeesIsolated,
+			`status ${ourList.status}`,
+		);
+		const otherUserDocs = await call(
+			otherUser,
+			"GET",
+			"/api/reference-documents?limit=100&offset=0",
+		);
+		const otherUserSeesDocs = otherUserDocs.json.items.some((item) =>
+			documentIds.includes(item.id),
+		);
+		check(
+			"tenant isolation: another tenant's reference list omits our documents",
+			otherUserDocs.status === 200 && !otherUserSeesDocs,
+			`status ${otherUserDocs.status}`,
+		);
+		const otherUserDoc = await call(
+			otherUser,
+			"GET",
+			`/api/reference-documents/${documentIds[0]}`,
+		);
+		check(
+			"tenant isolation: another tenant cannot read our document by id",
+			otherUserDoc.status === 404,
+			`status ${otherUserDoc.status}`,
+		);
+	}
 
 	const failed = results.filter((result) => !result.ok);
 	console.log(

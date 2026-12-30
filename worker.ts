@@ -34,7 +34,11 @@ import {
 	createConsultationAi,
 	parseConsultationAiMode,
 } from "./src/adapter/ai/createConsultationAi";
-import { reserveNeuronBudget } from "./src/adapter/ai/neuronReservation";
+import {
+	parseDailyNeuronLimit,
+	reserveNeuronBudget,
+} from "./src/adapter/ai/neuronReservation";
+import { readAccountNeuronUsage } from "./src/adapter/ai/accountNeuronUsage";
 import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
@@ -46,6 +50,9 @@ type Bindings = {
 	OBJECTS: R2Bucket;
 	AI?: { run: WorkersAiRun };
 	AI_MODE?: string;
+	AI_DAILY_NEURON_LIMIT?: string;
+	AI_ACCOUNT_USAGE_ACCOUNT_ID?: string;
+	AI_ACCOUNT_USAGE_TOKEN?: string;
 	NODE_ENV?: string;
 };
 
@@ -82,8 +89,30 @@ function createDeps(env: Bindings): AppDeps {
 			mode === "workersAi" && env.AI
 				? {
 						run: env.AI.run.bind(env.AI),
-						reserveNeurons: (neurons) =>
-							reserveNeuronBudget(env.DB, neurons, new Date().toISOString()),
+						reserveNeurons: async (neurons) => {
+							const limit = parseDailyNeuronLimit(env.AI_DAILY_NEURON_LIMIT);
+							if (limit === 0) return false;
+							const now = new Date().toISOString();
+							const accountId = env.AI_ACCOUNT_USAGE_ACCOUNT_ID;
+							const token = env.AI_ACCOUNT_USAGE_TOKEN;
+							if (
+								(accountId !== undefined || token !== undefined) &&
+								(!accountId || !token)
+							)
+								return false;
+							try {
+								const accountNeurons =
+									accountId && token
+										? await readAccountNeuronUsage(accountId, token, now)
+										: undefined;
+								return await reserveNeuronBudget(env.DB, neurons, now, {
+									limit,
+									accountNeurons,
+								});
+							} catch {
+								return false;
+							}
+						},
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,

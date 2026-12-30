@@ -204,7 +204,8 @@ const errorsOf = (code: string | null): ReferenceDocumentFormErrors => {
 			return { general: "AI が使えないため、資料を登録できませんでした" };
 		case "aiDailyLimit":
 			return {
-				general: "AI の 1 日の利用上限に達したため、資料を登録できませんでした",
+				general:
+					"AI の本日の利用量の上限に達したため、資料を登録できませんでした。1 日の利用量は日本時間の毎日 9:00 にリセットされます。設定や利用状況によっては、その後も AI を利用できない場合があります",
 			};
 		default:
 			return { general: "資料を登録できませんでした" };

@@ -20,7 +20,17 @@ PORT=8787 npm run start:local
 
 Open `http://localhost:8787/login`. Invitations do not send email; the invitation screen provides a copyable link. The sample password is only for the local database.
 
-`setup:local` applies the D1 migrations and loads fictional sample users, consultations, and reference documents. `start:local` builds the frontend and runs the Worker locally on port 8787 (or `PORT`). To run the scripted sample walkthrough, keep the app running and use a second terminal. Run `KNOWLEDGE_SEED_PASSWORD='<local sample password>' npm run sample:local`; the walkthrough uses the same password as the seeded users. Set `SAMPLE_RECORDING_DIR` to a directory containing the three sample WAV recordings to use audio; otherwise it creates silent chunks.
+`setup:local` applies the D1 migrations and loads fictional sample users, consultations, and reference documents. `start:local` builds the frontend and runs the Worker locally on port 8787 (or `PORT`). To run the scripted sample walkthrough, keep the app running in fixture AI mode and use a second terminal:
+
+```sh
+LOCAL_BASE_URL=http://127.0.0.1:8787 \
+SAMPLE_USER=owner@example.com \
+SAMPLE_PASSWORD_FILE=/path/to/password-file \
+SAMPLE_RECORDING_DIR=/path/to/recordings \
+SAMPLE_KEEP=1 npm run sample:local
+```
+
+The password file contains the common password for the seeded sample accounts. The URL and owner login are configurable; the walkthrough currently requires the seeded sample organizations, user IDs and other sample accounts. `SAMPLE_RECORDING_DIR` must contain `consultation-1.wav`, `consultation-2.wav` and `consultation-3.wav` (16 kHz, mono, 16-bit PCM). Omit the variable to use silent chunks. The recordings are not stored in the repository. `SAMPLE_KEEP=1` skips the expiry/purge and other-tenant tests; omit it for the complete local walkthrough. The full walkthrough also requires `KNOWLEDGE_PERSIST_TO` to point to the running Worker's local D1 state. Fixture mode is explicitly forbidden when `NODE_ENV=production`; the command is therefore not a general production import procedure.
 
 ## Sample consultation audio
 
@@ -28,7 +38,15 @@ The three sample recordings are synthetic. Each was generated from a scripted di
 
 Attribution: the voices `jf_tebukuro`, `jf_gongitsune` and `jm_kumo` were trained in part on the Koniwa `tnc` corpus, which is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.ja), and whose original voice sources are listed on the corpus page. Sources: [Koniwa](https://github.com/koniwa/koniwa) and [VOICES.md](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md). Any display or distribution of the sample audio must keep this credit.
 
-The WAV files are not in this repository; register them by uploading them in the recording panel of a consultation detail screen.
+The WAV files are not in this repository. Supply them to the walkthrough as described above, or upload them in the recording panel.
+
+## Configuration
+
+- `AI_DAILY_NEURON_LIMIT`: daily estimated Neuron limit between 0 and 9000 (default 9000). Invalid or out-of-range values stop AI calls.
+- `AI_ACCOUNT_USAGE_ACCOUNT_ID`: Cloudflare account ID for account-wide Workers AI usage. Configure together with the token below; incomplete configuration stops AI calls.
+- `AI_ACCOUNT_USAGE_TOKEN`: secret Cloudflare API token with permission to read account analytics. Store as a Worker secret, not in source control. When configured, an account usage query runs before each AI call; query failure stops the call.
+
+The account query and reservation estimates reduce the risk of exceeding the free allocation but cannot guarantee zero charges: other applications may consume Neurons between queries and Cloudflare analytics can be delayed. Usage resets at 00:00 UTC (09:00 Japan time). A limit of 0 keeps AI disabled after the reset as well.
 
 ## Commands
 

@@ -13,7 +13,7 @@ export function screenCaptureAt(
 	);
 	const first = ordered[0];
 	if (first === undefined) return null;
-	let current = first;
+	let current: ScreenCaptureItem | null = null;
 	for (const capture of ordered) {
 		if (capture.offsetMs <= timeMs) current = capture;
 	}

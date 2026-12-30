@@ -42,12 +42,12 @@ import {
 	type ConfirmationGap,
 	type ConsultationStatus,
 	type MaskKind,
-	type PassageItem,
 } from "./domain/consultationDetailTypes";
 import { captionVttOf } from "./domain/captionVtt";
 import { recordingEntryOf } from "./domain/recordingEntry";
 import { speakerRefOf } from "./domain/passageSpeakerValue";
 import { screenCaptureAt } from "./domain/screenCaptureAt";
+import { captionCuesFor } from "./domain/captionCuesFor";
 import "./index.css";
 
 const STATUS_LABELS: Record<ConsultationStatus, string> = {
@@ -62,20 +62,6 @@ const STATUS_LABELS: Record<ConsultationStatus, string> = {
 const CHUNK_MS = 60_000;
 
 const KNOWN_GAPS = Object.keys(CONFIRMATION_GAP_LABELS) as ConfirmationGap[];
-
-function captionCuesFor(passages: PassageItem[], chunkStartMs: number) {
-	return passages
-		.filter(
-			(passage) =>
-				passage.startMs >= chunkStartMs &&
-				passage.startMs < chunkStartMs + CHUNK_MS,
-		)
-		.map((passage) => ({
-			startSeconds: (passage.startMs - chunkStartMs) / 1000,
-			endSeconds: (passage.endMs - chunkStartMs) / 1000,
-			text: passage.text ?? passage.maskedText,
-		}));
-}
 
 function unresolvedOf(error: unknown): ConfirmationGap[] {
 	if (
@@ -123,6 +109,7 @@ export default function ConsultationDetailPage({
 		canReview ? (detail.value?.recording?.id ?? null) : null,
 	);
 
+	const [playbackSeconds, setPlaybackSeconds] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const [gaps, setGaps] = useState<ConfirmationGap[]>([]);
@@ -248,7 +235,7 @@ export default function ConsultationDetailPage({
 
 	const screen = screenCaptureAt(
 		captures.value?.items ?? [],
-		selectedPassage?.startMs ?? 0,
+		playbackSeconds * 1000,
 	);
 	return (
 		<>
@@ -320,6 +307,7 @@ export default function ConsultationDetailPage({
 									captionTextOf={captionTextOf}
 									seekSeconds={seekSeconds}
 									screenSrc={screen?.url ?? null}
+									onPositionChange={setPlaybackSeconds}
 								/>
 							)}
 						</ConsultationDetailTabPanel>
