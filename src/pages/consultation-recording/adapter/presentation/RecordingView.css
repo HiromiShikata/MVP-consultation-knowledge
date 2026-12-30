@@ -1,0 +1,59 @@
+.recording-page {
+	display: grid;
+	gap: 16px;
+}
+
+.recording-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.recording-controls button,
+.recording-controls a {
+	white-space: nowrap;
+}
+
+.recording-time {
+	font-variant-numeric: tabular-nums;
+}
+
+.recording-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+
+.recording-grid section {
+	min-width: 0;
+	padding: 16px;
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: 10px;
+}
+
+.recording-grid img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 8px;
+}
+
+.recording-passages {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+@media (max-width: 760px) {
+	.recording-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.recording-page .ui-alert p {
+	text-wrap: balance;
+	word-break: auto-phrase;
+}

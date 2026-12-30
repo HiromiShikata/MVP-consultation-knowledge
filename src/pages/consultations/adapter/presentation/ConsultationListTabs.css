@@ -1,0 +1,22 @@
+.consultation-list-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+
+.consultation-list-tabs a {
+	border: 1px solid var(--color-border);
+	background: var(--color-surface);
+	padding: 7px 11px;
+	border-radius: 7px;
+	color: var(--color-text-muted);
+	font-size: 12px;
+	text-decoration: none;
+}
+
+.consultation-list-tabs a.tab-current {
+	background: var(--color-surface-selected);
+	color: var(--color-text);
+	font-weight: 700;
+}

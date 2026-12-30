@@ -1,0 +1,6 @@
+@media (max-width: 600px) {
+	nav.settings-tabs {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+	}
+}

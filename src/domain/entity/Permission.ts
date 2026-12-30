@@ -1,0 +1,21 @@
+export type Permission = { key: PermissionKey; label: string };
+
+export const PERMISSION_KEYS = [
+	"recordConsultation",
+	"reviewConsultation",
+	"askQuestion",
+	"manageReferenceDocuments",
+	"manageUsersAndOrganizations",
+	"manageTenantSettings",
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
+export const PERMISSION_LABELS: Record<PermissionKey, string> = {
+	recordConsultation: "相談の記録",
+	reviewConsultation: "記録の確認",
+	askQuestion: "記録への質問",
+	manageReferenceDocuments: "資料の管理",
+	manageUsersAndOrganizations: "利用者と組織の管理",
+	manageTenantSettings: "テナントの設定",
+};

@@ -1,0 +1,186 @@
+import type {
+	D1Database,
+	Fetcher,
+	R2Bucket,
+	ScheduledController,
+} from "@cloudflare/workers-types";
+import { createKnowledgeApp } from "./src/adapter/endpoint/rest/createKnowledgeApp";
+import type { AppDeps } from "./src/adapter/endpoint/rest/createKnowledgeApp";
+import { D1ReferenceDocumentRepository } from "./src/adapter/repository/referenceDocumentRepository";
+import { D1TenantAuditLogRepository } from "./src/adapter/repository/d1/D1TenantAuditLogRepository";
+import { D1InvitationRepository } from "./src/adapter/repository/d1/D1InvitationRepository";
+import { D1OrganizationRepository } from "./src/adapter/repository/d1/D1OrganizationRepository";
+import { D1RoleRepository } from "./src/adapter/repository/d1/D1RoleRepository";
+import { D1SessionRepository } from "./src/adapter/repository/d1/D1SessionRepository";
+import { D1TenantRepository } from "./src/adapter/repository/d1/D1TenantRepository";
+import { D1UserRepository } from "./src/adapter/repository/d1/D1UserRepository";
+import { D1UserRoleGrantRepository } from "./src/adapter/repository/d1/D1UserRoleGrantRepository";
+import {
+	D1ConsultationRecordingRepository,
+	R2ConsultationObjectStore,
+} from "./src/adapter/repository/consultationRecordingRepository";
+import {
+	D1AiUsageRepository,
+	D1ConsultationPassageEmbeddingRepository,
+	D1ConsultationPassageMaskRepository,
+	D1ConsultationPassageRepository,
+	D1ConsultationSummaryRepository,
+} from "./src/adapter/repository/d1/D1ConsultationReviewRepository";
+import { hashPassword, verifyPassword } from "./src/domain/entity/UserPassword";
+import { ConsultationPurge } from "./src/domain/usecase/consultationPurge";
+import { D1ConsultationRepository } from "./src/adapter/repository/consultationRepository";
+import { createD1QuestionRepositories } from "./src/adapter/repository/d1/D1QuestionRepository";
+import {
+	createConsultationAi,
+	parseConsultationAiMode,
+} from "./src/adapter/ai/createConsultationAi";
+import { reserveNeuronBudget } from "./src/adapter/ai/neuronReservation";
+import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
+import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
+import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
+import { hashToken } from "./src/domain/usecase/tokenHash";
+
+type Bindings = {
+	DB: D1Database;
+	ASSETS: Fetcher;
+	OBJECTS: R2Bucket;
+	AI?: { run: WorkersAiRun };
+	AI_MODE?: string;
+	NODE_ENV?: string;
+};
+
+type AssetRequest = Parameters<Fetcher["fetch"]>[0];
+
+function createDeps(env: Bindings): AppDeps {
+	const consultation = new D1ConsultationRepository(env.DB);
+	const recording = new D1ConsultationRecordingRepository(env.DB);
+	const objects = new R2ConsultationObjectStore(env.OBJECTS);
+	const aiUsage = new D1AiUsageRepository(env.DB);
+	const passages = new D1ConsultationPassageRepository(env.DB);
+	const masks = new D1ConsultationPassageMaskRepository(env.DB);
+	const summaries = new D1ConsultationSummaryRepository(env.DB);
+	const passageEmbeddings = new D1ConsultationPassageEmbeddingRepository(
+		env.DB,
+	);
+	const consultationRepositoriesConsultations = {
+		...consultation.consultations,
+		purgeExpired: async (tenantId: string, nowIso: string) => {
+			const expired = await consultation.consultations.listExpiredObjectKeys(
+				tenantId,
+				nowIso,
+			);
+			const ids = expired.map((item) => item.consultationId);
+			await consultation.consultations.purgeByIds(tenantId, ids, nowIso);
+			return ids;
+		},
+	};
+	const mode = parseConsultationAiMode(env.AI_MODE);
+	const ai = createConsultationAi({
+		mode,
+		nodeEnv: env.NODE_ENV,
+		workersAi:
+			mode === "workersAi" && env.AI
+				? {
+						run: env.AI.run.bind(env.AI),
+						reserveNeurons: (neurons) =>
+							reserveNeuronBudget(env.DB, neurons, new Date().toISOString()),
+						logError: (message, detail) => console.error(message, detail),
+					}
+				: null,
+	});
+	const consultationRepositories = {
+		consultations: consultationRepositoriesConsultations,
+		participants: consultation.participants,
+		consents: consultation.consents,
+		recordings: recording.recordings,
+		chunks: recording.chunks,
+		screenCaptures: recording.screenCaptures,
+		passages,
+		masks,
+		summaries,
+		passageEmbeddings,
+		aiUsage,
+		objects,
+	};
+	return {
+		users: new D1UserRepository(env.DB),
+		sessions: new D1SessionRepository(env.DB),
+		invitations: new D1InvitationRepository(env.DB),
+		organizations: new D1OrganizationRepository(env.DB),
+		roles: new D1RoleRepository(env.DB),
+		grants: new D1UserRoleGrantRepository(env.DB),
+		tenants: new D1TenantRepository(env.DB),
+		auditLogs: new D1TenantAuditLogRepository(env.DB),
+		clock: { nowIso: () => new Date().toISOString() },
+		newSessionToken: () => crypto.randomUUID(),
+		newInvitationToken: () => crypto.randomUUID(),
+		hashToken,
+		hashPassword,
+		verifyPassword,
+		consultation,
+		referenceDocuments: new D1ReferenceDocumentRepository(env.DB),
+		ai,
+		newId: () => crypto.randomUUID(),
+		questionRepositories: createD1QuestionRepositories(env.DB),
+		consultationRepositories,
+		indexConsultationPassages: async (
+			target,
+		): Promise<ConsultationIndexOutcome> => {
+			const result = await embedConsultationPassages(
+				{
+					ai,
+					clock: { nowIso: () => new Date().toISOString() },
+					newId: () => crypto.randomUUID(),
+					repositories: {
+						aiUsage,
+						passageEmbeddings,
+					},
+				},
+				{
+					tenantId: target.tenantId,
+					consultationId: target.id,
+					passages: (await passages.listByConsultation(target.id, 1000, 0))
+						.items,
+				},
+			);
+			if (result.status === "ok") return "ok";
+			return result.reason === "dailyLimit" ? "aiDailyLimit" : "aiUnavailable";
+		},
+	};
+}
+
+const handler = {
+	async fetch(request: Request, env: Bindings) {
+		if (new URL(request.url).pathname.startsWith("/api/"))
+			return createKnowledgeApp(createDeps(env)).fetch(request);
+		const assetUrl = new URL(request.url);
+		assetUrl.pathname = "/";
+		return env.ASSETS.fetch(
+			new Request(assetUrl, request) as unknown as AssetRequest,
+		);
+	},
+	async scheduled(_controller: ScheduledController, env: Bindings) {
+		const deps = createDeps(env);
+		const tenants = await deps.tenants.list();
+		const result = await ConsultationPurge(
+			{
+				consultations: deps.consultation.consultations,
+				recordings: deps.consultation.recordings,
+			},
+			{
+				tenantIds: tenants.map((tenant) => tenant.id),
+				nowIso: new Date().toISOString(),
+				objects: new R2ConsultationObjectStore(env.OBJECTS),
+			},
+		);
+		if (result.failures.length > 0) {
+			for (const failure of result.failures)
+				console.error("consultationPurgeFailed", failure);
+			throw new Error(
+				`consultationPurgeFailed: ${result.failures.length} consultation(s)`,
+			);
+		}
+	},
+};
+
+export default handler;
