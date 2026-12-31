@@ -7,6 +7,7 @@
 		"start:local": "vite build && wrangler dev --local --test-scheduled --port ${PORT:-8787}",
 		"purge:local": "wrangler dev --local --test-scheduled --port ${PORT:-8787} --log-level warn & sleep 15 && curl -fsS \"http://localhost:${PORT:-8787}/__scheduled?cron=*+*+*+*+*\"; echo; kill $!",
 		"sample:local": "node scripts/local-walkthrough.mjs",
+		"deploy": "node scripts/deploy-worker.mjs",
 		"dev": "vite",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
