@@ -19,7 +19,7 @@ const statement = {
 	confirmedAt: "2026-12-02T10:00:00Z",
 	trust: {
 		level: "high" as const,
-		reason: "経験のある人の発言を別の人が確認しています。",
+		reason: "経験年数が基準以上の社員の発言。別の社員が確認済み",
 	},
 	quote: "申請は月末までです。",
 	screenCapture: null,

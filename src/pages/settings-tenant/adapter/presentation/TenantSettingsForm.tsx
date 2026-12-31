@@ -71,7 +71,7 @@ export default function TenantSettingsForm({
 					))}
 				</Select>
 				<Label htmlFor="tenant-minimum-experience">
-					信頼の目安に使う経験年数
+					信頼度の判定に使用する経験年数
 				</Label>
 				<Input
 					id="tenant-minimum-experience"

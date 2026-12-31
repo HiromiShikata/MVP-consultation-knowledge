@@ -63,7 +63,7 @@ describe("evidenceTrustAssess", () => {
 				},
 				threshold: 3,
 				level: "low",
-				reason: "経験年数の記録がありません",
+				reason: "経験年数の記録なし",
 			},
 			{
 				input: {

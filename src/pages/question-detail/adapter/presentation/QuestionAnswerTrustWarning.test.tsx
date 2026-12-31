@@ -29,7 +29,7 @@ const detail = (overrides: Partial<QuestionDetail> = {}): QuestionDetail => ({
 	...overrides,
 });
 
-const warning = "経験のある担当者に確かめてください";
+const warning = "経験年数が基準以上の担当者への確認を推奨";
 
 describe("QuestionAnswerCard low-trust warning", () => {
 	it("places the warning before the answer when all evidence is low trust", () => {

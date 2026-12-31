@@ -146,7 +146,7 @@ describe("questionGet", () => {
 				recordedAt: null,
 				confirmedByName: null,
 				confirmedAt: null,
-				trust: { level: "low", reason: "経験年数の記録がありません。" },
+				trust: { level: "low", reason: "経験年数の記録なし" },
 				quote: "お子様は保護者の隣が安心です",
 				screenCapture: {
 					recordingId: "rec-1",

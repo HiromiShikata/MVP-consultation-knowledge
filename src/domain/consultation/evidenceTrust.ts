@@ -24,17 +24,17 @@ export function evidenceTrustAssess(
 ): EvidenceTrust {
 	if (evidence.kind === "document") {
 		if (evidence.isCurrentVersion === false) {
-			return { level: "medium", reason: "新しい版があります。" };
+			return { level: "medium", reason: "新しい版あり" };
 		}
 		return evidence.isCurrentVersion === true && evidence.isOfficial === true
-			? { level: "high", reason: "現在の版の公式資料です。" }
-			: { level: "low", reason: "公式資料であることを確認できません。" };
+			? { level: "high", reason: "現行版の公式資料" }
+			: { level: "low", reason: "公式資料と確認できず" };
 	}
 	if (evidence.experienceYears === null) {
-		return { level: "low", reason: "経験年数の記録がありません。" };
+		return { level: "low", reason: "経験年数の記録なし" };
 	}
 	if (evidence.experienceYears < minimumExperienceYears) {
-		return { level: "low", reason: "経験年数が基準に満たない発言です。" };
+		return { level: "low", reason: "経験年数が基準未満の社員の発言" };
 	}
 	if (
 		evidence.speakerUserId !== null &&
@@ -43,11 +43,11 @@ export function evidenceTrustAssess(
 	) {
 		return {
 			level: "high",
-			reason: "経験のある人の発言を別の人が確認しています。",
+			reason: "経験年数が基準以上の社員の発言。別の社員が確認済み",
 		};
 	}
 	return {
 		level: "medium",
-		reason: "経験のある人の発言を別の人は確認していません。",
+		reason: "経験年数が基準以上の社員の発言。別の社員による確認は未了",
 	};
 }

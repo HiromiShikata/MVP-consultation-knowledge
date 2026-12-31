@@ -20,7 +20,7 @@ const FIELD_LABELS: { key: keyof SummaryFields; label: string }[] = [
 	{ key: "desireText", label: "お客様の要望" },
 	{ key: "decisionText", label: "判断" },
 	{ key: "decisionReasonText", label: "判断の理由" },
-	{ key: "nextActionText", label: "次にすること" },
+	{ key: "nextActionText", label: "次の対応" },
 ];
 
 export default function SummaryForm({

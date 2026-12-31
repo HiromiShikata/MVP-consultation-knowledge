@@ -45,7 +45,7 @@ export const Conflict: StoryObj<typeof QuestionAnswerCard> = {
 				{
 					first: {
 						quote: "申請は月末までです。",
-						trust: { level: "high", reason: "現在の版の公式資料です。" },
+						trust: { level: "high", reason: "現行版の公式資料" },
 					},
 					second: {
 						quote: "申請は翌月までです。",
