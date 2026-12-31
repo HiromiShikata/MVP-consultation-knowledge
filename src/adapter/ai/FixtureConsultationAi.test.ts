@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { EMBEDDING_DIMENSIONS } from "./consultationAiModelIds";
 import { FixtureConsultationAi } from "./FixtureConsultationAi";
@@ -165,5 +166,32 @@ describe("sample content", () => {
 		expect(
 			[...FIXTURE_SUMMARIES.values()].map((item) => item.decisionReasonText),
 		).toEqual(sample.consultation_summaries.map((item) => item.reason));
+	});
+});
+
+describe("fixture texts assembled from scripts/sample.json", () => {
+	it("assembles each consultation summary from the sample entry that shares its script", async () => {
+		const { default: sample } = await import("../../../scripts/sample.json");
+		const { FIXTURE_SUMMARIES } = await import("./fixtureData");
+		expect(FIXTURE_SUMMARIES.size).toBe(sample.scripts.length);
+		for (const script of sample.scripts) {
+			const entry = sample.consultation_summaries.find(
+				(summary) => summary.script === script.id,
+			);
+			expect(FIXTURE_SUMMARIES.get(script.title)).toEqual({
+				desireText: entry?.request,
+				decisionText: entry?.judgment,
+				decisionReasonText: entry?.reason,
+				nextActionText: entry?.next,
+			});
+		}
+	});
+	it("takes every evidence text verbatim from scripts/sample.json", async () => {
+		const { FIXTURE_EVIDENCE_TEXTS } = await import("./fixtureData");
+		const sampleText = readFileSync("scripts/sample.json", "utf8");
+		expect(FIXTURE_EVIDENCE_TEXTS.size).toBe(16);
+		for (const text of FIXTURE_EVIDENCE_TEXTS.values()) {
+			expect(sampleText).toContain(JSON.stringify(text).slice(1, -1));
+		}
 	});
 });

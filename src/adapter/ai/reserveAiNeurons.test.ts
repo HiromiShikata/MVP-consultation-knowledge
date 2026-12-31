@@ -130,7 +130,7 @@ describe("reserveAiNeurons", () => {
 		{ name: "the limit setting is undefined", limitSetting: undefined },
 		{ name: "the limit setting is 9000", limitSetting: "9000" },
 	])(
-		"reserves with the default limit 9000 and no account usage when $name and no account is configured",
+		"counts only this app's reservations against the default limit 9000 when $name and neither AI account usage setting is given",
 		async ({ limitSetting }) => {
 			const deps = makeDeps();
 
