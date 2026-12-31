@@ -52,5 +52,8 @@
 		"tailwind-merge": "^3.7.3",
 		"tailwindcss": "^4.3.5"
 	},
-	"description": "Record face-to-face consultations and answer questions with evidence from reviewed records."
+	"description": "Record face-to-face consultations and answer questions with evidence from reviewed records.",
+	"overrides": {
+		"ws": "8.23.4"
+	}
 }
