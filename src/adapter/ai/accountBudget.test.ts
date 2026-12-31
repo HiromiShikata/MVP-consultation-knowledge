@@ -163,6 +163,36 @@ describe("Cloudflare account usage query", () => {
 		expect(JSON.stringify(options)).toContain("aiInferenceAdaptiveGroups");
 		expect(JSON.stringify(options)).toContain("totalNeurons");
 	});
+	it("accepts the response shape of a read-only query with the errors field null", async () => {
+		const { readAccountNeuronUsage } = await import("./accountNeuronUsage");
+		const fetcher = vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					data: {
+						viewer: {
+							accounts: [
+								{
+									aiInferenceAdaptiveGroups: [
+										{ sum: { totalNeurons: 1234.5 } },
+									],
+								},
+							],
+						},
+					},
+					errors: null,
+				}),
+				{ status: 200 },
+			),
+		);
+		expect(
+			await readAccountNeuronUsage(
+				"example-account-id",
+				"example-token",
+				"2026-12-31T06:00:00.000Z",
+				fetcher,
+			),
+		).toBe(1234.5);
+	});
 	it.each([
 		new Response("error", { status: 500 }),
 		new Response(JSON.stringify({ errors: [{ message: "denied" }] }), {
