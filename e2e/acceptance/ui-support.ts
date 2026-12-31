@@ -60,7 +60,7 @@ export const answerableQuestions = [
   {
     text: "CSVの取り込み前に何を確認しますか",
     answer:
-      "お子様は保護者の隣に寄せ、通路側を優先してCSV列を決めることが多いです。休憩場所も含めて家族で相談します。",
+      "お子様は保護者の隣に寄せ、通路側を優先して席を決めることが多いです。休憩場所も含めて家族で相談します。",
   },
   {
     text: "並行確認はいつから始めますか",
@@ -104,8 +104,8 @@ export async function registerConsultationOnScreen(page: Page, draft: Consultati
   await page.getByLabel("担当").selectOption({ label: draft.assignee });
   await page.getByLabel("組織").selectOption({ label: draft.organization });
   for (const [index, participant] of draft.participants.entries()) {
-    if (index > 0) await page.getByRole("button", { name: "同CSV列者を追加" }).click();
-    await page.getByRole("region", { name: "同CSV列者" }).getByRole("textbox").nth(index).fill(participant);
+    if (index > 0) await page.getByRole("button", { name: "同席者を追加" }).click();
+    await page.getByRole("region", { name: "同席者" }).getByRole("textbox").nth(index).fill(participant);
   }
   await page.getByRole("button", { name: "同意の確認へ" }).click();
   await expect(page).toHaveURL(/\/consent$/, { timeout: 3000 });

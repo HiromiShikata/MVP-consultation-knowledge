@@ -50,7 +50,7 @@ export default function ConsultationConsentPage({
 				<ConsentNoticeItems items={notice.items} />
 			</section>
 			<section className="ui-card">
-				<h2>同CSV列者の確認</h2>
+				<h2>同席者の確認</h2>
 				{failed && (
 					<Alert>同意を保存できませんでした。もう一度お試しください</Alert>
 				)}

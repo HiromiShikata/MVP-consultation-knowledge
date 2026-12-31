@@ -125,7 +125,7 @@ export default function RecordingView(props: RecordingViewModel) {
 
 			{props.participants.length > 0 && (
 				<p className="recording-participants">
-					同CSV列者: {props.participants.join("、")}
+					同席者: {props.participants.join("、")}
 				</p>
 			)}
 		</div>

@@ -57,7 +57,7 @@ test("9.1-09 欠けたチャンクは sequenceGap で拒まれ、欠けた分だ
   expect(finished.body).toMatchObject({ status: "transcribing", chunkCount: 3, durationMs: 180000 });
 });
 
-test("9.1-18 同CSV列者 1 人が declined のとき録音は 409 consentIncomplete で作られない", async ({ signedIn }) => {
+test("9.1-18 同席者 1 人が declined のとき録音は 409 consentIncomplete で作られない", async ({ signedIn }) => {
   const aoki = await signedIn("aoki");
   const consultation = await createConsultation(aoki, {
     title: sampleTitle[1],

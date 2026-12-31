@@ -38,9 +38,9 @@ export function validateConsultationForm(
 		names.some((name) => characterCount(name) < 1 || characterCount(name) > 50)
 	)
 		errors.participants =
-			"同CSV列者は 1 人以上 10 人以内で、名前は 1 字以上 50 字以内で入力してください";
+			"同席者は 1 人以上 10 人以内で、名前は 1 字以上 50 字以内で入力してください";
 	else if (new Set(names).size !== names.length)
-		errors.participants = "同CSV列者の名前が重なっています";
+		errors.participants = "同席者の名前が重なっています";
 	return errors;
 }
 

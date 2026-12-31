@@ -72,7 +72,7 @@ function stubAi(behavior: {
 			return {
 				status: "ok",
 				answerable: true,
-				answerText: "相談のCSV列は保護者の隣です。",
+				answerText: "相談の席は保護者の隣です。",
 				citedEvidenceIds: input.evidence.map((item) => item.id).slice(0, 1),
 			};
 		},
@@ -465,7 +465,7 @@ describe("question routes", () => {
 			};
 		};
 		expect(body.status).toBe("answered");
-		expect(body.answer.text).toBe("相談のCSV列は保護者の隣です。");
+		expect(body.answer.text).toBe("相談の席は保護者の隣です。");
 		expect(body.answer.citations).toEqual([
 			expect.objectContaining({
 				kind: "consultationPassage",
@@ -572,7 +572,7 @@ describe("question routes", () => {
 					id: ID,
 					text: "取込順は？",
 					status: "answered",
-					answerPreview: "相談のCSV列は保護者の隣です。",
+					answerPreview: "相談の席は保護者の隣です。",
 				}),
 			],
 			total: 1,

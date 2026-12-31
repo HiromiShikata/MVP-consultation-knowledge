@@ -49,7 +49,7 @@ export const WithErrors: Story = {
 	args: {
 		errors: {
 			title: "相談名は 1 字以上 100 字以内で入力してください",
-			participants: "同CSV列者は 1 人以上 10 人以内で入力してください",
+			participants: "同席者は 1 人以上 10 人以内で入力してください",
 		},
 		micLevel: { status: "unavailable" },
 	},

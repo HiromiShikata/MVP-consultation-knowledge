@@ -185,13 +185,13 @@ export default function ConsultationNewForm(props: ConsultationNewFormProps) {
 					<Alert>マイクが検出されません</Alert>
 				)}
 			</section>
-			<section aria-label="同CSV列者" className="ui-card">
-				<h2>同CSV列者</h2>
-				<p className="field-caption">同CSV列者名</p>
+			<section aria-label="同席者" className="ui-card">
+				<h2>同席者</h2>
+				<p className="field-caption">同席者名</p>
 				{form.participantNames.map((name, index) => (
 					<div key={index} className="participant-row">
 						<Input
-							aria-label={`同CSV列者 ${index + 1}`}
+							aria-label={`同席者 ${index + 1}`}
 							maxLength={50}
 							value={name}
 							onChange={(event) => setParticipant(index, event.target.value)}
@@ -213,7 +213,7 @@ export default function ConsultationNewForm(props: ConsultationNewFormProps) {
 						onChange({ participantNames: [...form.participantNames, ""] })
 					}
 				>
-					同CSV列者を追加
+					同席者を追加
 				</Button>
 				{errors.participants && <p role="alert">{errors.participants}</p>}
 			</section>
