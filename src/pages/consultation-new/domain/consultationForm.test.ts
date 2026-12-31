@@ -62,6 +62,20 @@ describe("validateConsultationForm", () => {
 	});
 });
 
+describe("validateConsultationForm participant messages", () => {
+	it("words the participant errors with the 同席者 label", () => {
+		expect(
+			validateConsultationForm({ ...valid, participantNames: [] }).participants,
+		).toBe(
+			"同席者は 1 人以上 10 人以内で、名前は 1 字以上 50 字以内で入力してください",
+		);
+		expect(
+			validateConsultationForm({ ...valid, participantNames: ["A", " A "] })
+				.participants,
+		).toBe("同席者の名前が重なっています");
+	});
+});
+
 describe("consultationFormRequest", () => {
 	it("trims the title and names and sends them as participant objects", () => {
 		expect(

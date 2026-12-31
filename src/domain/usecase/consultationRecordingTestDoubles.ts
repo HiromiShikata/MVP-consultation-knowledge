@@ -223,7 +223,7 @@ export function seedConsultationWithParticipants(
 		state.participants.push({
 			id: participantId,
 			consultationId: consultation.id,
-			displayName: `同CSV列者${index + 1}`,
+			displayName: `同席者${index + 1}`,
 			position: index + 1,
 		});
 		if (decision !== "pending")

@@ -218,7 +218,7 @@ describe("questionAsk", () => {
 				return {
 					status: "ok",
 					answerable: true,
-					answerText: "相談のCSV列は保護者の隣です。",
+					answerText: "相談の席は保護者の隣です。",
 					citedEvidenceIds: ["cp-high", "cp-low"],
 				};
 			},
@@ -235,7 +235,7 @@ describe("questionAsk", () => {
 		if (result.status !== "created") return;
 		expect(result.detail.status).toBe("answered");
 		expect(result.detail.answer).toEqual({
-			text: "相談のCSV列は保護者の隣です。",
+			text: "相談の席は保護者の隣です。",
 		});
 		expect(
 			result.detail.citations.map(

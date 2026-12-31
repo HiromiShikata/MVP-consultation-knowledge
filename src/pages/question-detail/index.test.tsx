@@ -21,7 +21,7 @@ const detail: QuestionDetail = {
 			passageId: "ps-1",
 			startMs: 18000,
 			timeLabel: "00:18",
-			speakerName: "架空の同CSV列者",
+			speakerName: "架空の同席者",
 			quote: "保護者の隣が安心です",
 			screenCapture: null,
 		},

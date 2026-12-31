@@ -21,7 +21,7 @@ function detailOf(input: {
 		organization: { id: "org-1", name: "架空の組織" },
 		participants: input.decisions.map((decision, index) => ({
 			id: `pa-${index}`,
-			displayName: `架空の同CSV列者${index}`,
+			displayName: `架空の同席者${index}`,
 			position: index + 1,
 			consent: { decision },
 		})),

@@ -19,7 +19,7 @@ import ConsultationDetailPage from "./index";
 const CONSULTATION_ID = "c-1";
 const TITLE = "架空の相談 その一";
 const DESIRE = "架空の要望の文";
-const SPEAKER = "架空の同CSV列者";
+const SPEAKER = "架空の同席者";
 const NOTE = "架空の注記の文";
 const MASKED = "■■が来ました";
 const ORIGINAL_SPAN = "北川";

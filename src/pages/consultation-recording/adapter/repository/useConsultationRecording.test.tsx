@@ -45,7 +45,7 @@ vi.mock("../../../../ui/api/consultationRecordingApi", () => ({
 		participants: [
 			{
 				id: "p-1",
-				displayName: "同CSV列者",
+				displayName: "同席者",
 				position: 1,
 				consent: { decision: "granted" },
 			},

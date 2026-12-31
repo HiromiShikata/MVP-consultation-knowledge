@@ -40,7 +40,7 @@ export function participantOf(id: string): ConsultationParticipant {
 	return {
 		id,
 		consultationId: CONSULTATION_ID,
-		displayName: `同CSV列者 ${id}`,
+		displayName: `同席者 ${id}`,
 		position: 1,
 	};
 }

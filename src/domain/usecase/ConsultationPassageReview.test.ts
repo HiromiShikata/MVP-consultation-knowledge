@@ -41,7 +41,7 @@ describe("listConsultationPassages", () => {
 		{
 			name: "participant speaker carries the display name",
 			speaker: { kind: "participant", participantId: "p-1" },
-			expected: { kind: "participant", id: "p-1", name: "同CSV列者 p-1" },
+			expected: { kind: "participant", id: "p-1", name: "同席者 p-1" },
 		},
 		{
 			name: "staff speaker carries the user name",
