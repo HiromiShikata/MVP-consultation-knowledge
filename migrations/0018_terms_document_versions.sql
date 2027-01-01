@@ -168,4 +168,4 @@ INSERT INTO terms_document_versions (id, kind, markdown_body, effective_from_iso
 	契約期間
 	利用登録が完了した日から，申込時に選択したプランの期間（月払いのプランは1か月）。解約の手続がない限り，同じ期間で自動更新します。更新後の利用料金は，更新時に各サービスの申込ページに表示する額とします。
 	対応機種
-	[各サービスの動作環境]', '2027-01-01T00:00:00.000Z');
+	Google Chrome、Microsoft Edge、Safari の最新版（録音と画面の記録は、パソコンの Google Chrome か Microsoft Edge の最新版で行います）', '2027-01-01T00:00:00.000Z');
