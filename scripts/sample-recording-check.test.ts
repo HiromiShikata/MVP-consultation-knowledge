@@ -22,8 +22,6 @@ const wavOf = (samples: Int16Array, sampleRate = RATE): Buffer => {
 	return Buffer.concat([header, pcm]);
 };
 
-// Builds a mono recording of `totalMs`. Speech is a 440 Hz tone inside each
-// [start, end) range; everything else is digital silence, except `noiseAtMs`.
 const recordingOf = ({
 	totalMs,
 	speech,

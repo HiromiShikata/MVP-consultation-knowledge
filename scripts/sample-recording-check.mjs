@@ -1,14 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-// Speech is a 50 ms block whose RMS is at least 300 on the 16-bit scale (about -41 dBFS).
-// Speech must start within 200 ms of the turn's timing_ms: the recording's first
-// syllables are quiet for up to about 150 ms in some turns.
 export const SPEECH_BLOCK_MS = 50;
 export const SPEECH_RMS_MIN = 300;
 export const SPEECH_ONSET_WINDOW_MS = 200;
-// A gap is silent when its peak is at most 4 on the 16-bit scale (about -78 dBFS).
-// The recording's gaps hold 0 to 2 of rounding noise, not exact zeros.
 export const SILENCE_PEAK_MAX = 4;
 
 const fourCharacters = (bytes, offset) =>
@@ -83,7 +78,6 @@ export const peakBetween = (wav, startMs, endMs) => {
 	return peak;
 };
 
-// Offset in ms of the first speech block that starts inside the onset window, or null.
 export const speechOnsetOffsetMs = (recording, timingMs) => {
 	for (
 		let offset = 0;
@@ -101,7 +95,6 @@ export const speechOnsetOffsetMs = (recording, timingMs) => {
 	return null;
 };
 
-// turns: [{ timing_ms, end_timing_ms }] in order, as in scripts/sample.json.
 export const checkSampleRecording = ({ wav, durationMs, turns }) => {
 	const recording = parseWav(wav);
 	const wavDurationMs = Math.round(

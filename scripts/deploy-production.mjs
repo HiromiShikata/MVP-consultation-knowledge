@@ -8,7 +8,6 @@ export const D1_DATABASE_NAME = "mvp-consultation-knowledge-apac";
 const DATABASE_ID_LINE =
 	/^database_id\s*=\s*"replace-with-d1-database-id"\s*$/m;
 
-// Returns the D1 database ID from the environment, or throws before anything is written or run.
 export function databaseIdFrom(env) {
 	const id = (env.D1_DATABASE_ID ?? "").trim();
 	if (id === "")
@@ -18,7 +17,6 @@ export function databaseIdFrom(env) {
 	return id;
 }
 
-// The production text with the placeholder database_id replaced by the real ID.
 export function temporaryConfigText(productionText, databaseId) {
 	if (!DATABASE_ID_LINE.test(productionText))
 		throw new Error(
@@ -30,7 +28,6 @@ export function temporaryConfigText(productionText, databaseId) {
 	);
 }
 
-// The ordered steps. A step runs only when every earlier step exited 0.
 export function deployProductionSteps(configPath) {
 	return [
 		{ command: "vite", args: ["build"] },
@@ -50,7 +47,6 @@ export function deployProductionSteps(configPath) {
 	];
 }
 
-// Injected: readText(), writeText(path, text), removeFile(path), run(command, args) -> exit status.
 export function runDeployProduction({
 	env,
 	configPath,
