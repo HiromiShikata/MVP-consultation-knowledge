@@ -8,7 +8,7 @@ import type { TenantMonthlyUsageRepository } from "./adapter-interface/repositor
 export type TenantMonthlyUsageLimitKind = "recordingSeconds" | "questionCount";
 
 export type TenantMonthlyUsageGate = {
-	usages: TenantMonthlyUsageRepository;
+	monthlyUsages: TenantMonthlyUsageRepository;
 	hasContract: (tenantId: string) => Promise<boolean>;
 	limit: TenantMonthlyUsageLimit | null;
 };
@@ -57,7 +57,7 @@ export async function checkTenantRecordingAdmission(
 ): Promise<TenantMonthlyUsageCheck> {
 	const limit = await countedLimitOf(gate, input.tenantId);
 	if (limit === null) return { counted: false };
-	const usage = await gate.usages.findByTenantAndMonth(
+	const usage = await gate.monthlyUsages.findByTenantAndMonth(
 		input.tenantId,
 		toUtcMonth(new Date(input.nowIso)),
 	);
@@ -95,7 +95,7 @@ export async function addTenantRecordingSeconds(
 			questionCount: NO_LIMIT_CEILING,
 		},
 	};
-	const result = await gate.usages.addWithinLimit(increment);
+	const result = await gate.monthlyUsages.addWithinLimit(increment);
 	if (result.outcome === "limitExceeded")
 		throw new Error("tenantMonthlyUsageCeilingExceeded");
 	return { counted: true, status: "added" };
@@ -107,7 +107,7 @@ export async function addTenantQuestionCount(
 ): Promise<TenantMonthlyUsageAddOutcome> {
 	const limit = await countedLimitOf(gate, input.tenantId);
 	if (limit === null) return { counted: false };
-	const result = await gate.usages.addWithinLimit({
+	const result = await gate.monthlyUsages.addWithinLimit({
 		tenantId: input.tenantId,
 		utcMonth: toUtcMonth(new Date(input.nowIso)),
 		recordingSecondsDelta: 0,
@@ -137,7 +137,7 @@ export async function addTenantRecordingSecondsOnce(
 ): Promise<{ counted: boolean }> {
 	const limit = await countedLimitOf(gate, input.tenantId);
 	if (limit === null) return { counted: false };
-	await gate.usages.addRecordingSecondsOnce({
+	await gate.monthlyUsages.addRecordingSecondsOnce({
 		tenantId: input.tenantId,
 		utcMonth: toUtcMonth(new Date(input.nowIso)),
 		recordingId: input.recordingId,
@@ -151,7 +151,7 @@ export async function refundTenantQuestionCount(
 	gate: TenantMonthlyUsageGate,
 	input: { tenantId: string; nowIso: string },
 ): Promise<void> {
-	await gate.usages.subtractWithFloor({
+	await gate.monthlyUsages.subtractWithFloor({
 		tenantId: input.tenantId,
 		utcMonth: toUtcMonth(new Date(input.nowIso)),
 		recordingSecondsDelta: 0,

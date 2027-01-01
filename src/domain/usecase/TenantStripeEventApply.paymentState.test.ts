@@ -273,7 +273,7 @@ describe("payment state acceptance", () => {
 	it("admits a recording only while the UTC month's recording seconds are under the plan limit", async () => {
 		const usages = new InMemoryTenantMonthlyUsageRepository();
 		const gate = {
-			usages,
+			monthlyUsages: usages,
 			hasContract: async () => true,
 			limit: { recordingSeconds: 3600, questionCount: 100 },
 		};

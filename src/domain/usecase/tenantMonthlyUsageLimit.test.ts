@@ -106,7 +106,7 @@ const gateWith = (
 		Pick<TenantMonthlyUsageGate, "hasContract" | "limit">
 	> = {},
 ): TenantMonthlyUsageGate => ({
-	usages,
+	monthlyUsages: usages,
 	hasContract: async () => true,
 	limit: LIMIT,
 	...overrides,

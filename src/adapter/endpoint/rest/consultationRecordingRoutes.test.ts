@@ -554,7 +554,7 @@ describe("monthly usage limit on recordings", () => {
 	const limitReachedGate = (
 		recordingSeconds: number,
 	): TenantMonthlyUsageGate => ({
-		usages: {
+		monthlyUsages: {
 			findByTenantAndMonth: async () => ({
 				tenantId: tenant.id,
 				utcMonth: "2027-01" as UtcMonth,
