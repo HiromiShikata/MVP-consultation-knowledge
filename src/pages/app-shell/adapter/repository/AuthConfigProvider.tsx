@@ -21,6 +21,7 @@ export function AuthConfigProvider({
 			googleLogin?: boolean;
 			paidSignUpEnabled?: boolean;
 			paidSignUpInvited?: boolean;
+			passwordResetEnabled?: boolean;
 		}>("/auth/config")
 			.then((body) => {
 				const paidSignUpEnabled = body.paidSignUpEnabled === true;
@@ -29,10 +30,15 @@ export function AuthConfigProvider({
 					googleLogin: body.googleLogin === true,
 					paidSignUpEnabled,
 					paidSignUpInvited: body.paidSignUpInvited === true,
+					passwordResetEnabled: body.passwordResetEnabled === true,
 				});
 			})
 			.catch(() =>
-				setFetchedConfig({ googleLogin: false, paidSignUpEnabled: false }),
+				setFetchedConfig({
+					googleLogin: false,
+					paidSignUpEnabled: false,
+					passwordResetEnabled: false,
+				}),
 			);
 	}, []);
 	const config = fixedConfig ?? fetchedConfig;

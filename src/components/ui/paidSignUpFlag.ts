@@ -4,6 +4,7 @@ export type AuthConfig = {
 	googleLogin: boolean;
 	paidSignUpEnabled: boolean;
 	paidSignUpInvited?: boolean;
+	passwordResetEnabled?: boolean;
 };
 
 export const paidSignUpOnAuthConfig: AuthConfig = {
