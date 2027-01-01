@@ -140,7 +140,7 @@ describe("dataExportRequests", () => {
 		const created = await requestDataExport();
 		expect(created.status).toBe("ready");
 		await expect(listDataExportFiles(created.id)).resolves.toEqual({
-			items: [{ index: 0 }],
+			items: [{ index: 0, name: "a.mp4", sizeBytes: 11 }],
 		});
 	});
 });

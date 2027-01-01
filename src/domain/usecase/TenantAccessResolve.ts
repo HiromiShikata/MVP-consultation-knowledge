@@ -10,7 +10,8 @@ export function TenantAccessResolve(input: {
 	nowIso: string;
 }): TenantAccess {
 	const contract = input.contract;
-	if (!contract) return { consultationsAndQuestions: true, billingAndExport: true };
+	if (!contract)
+		return { consultationsAndQuestions: true, billingAndExport: true };
 	switch (contract.status) {
 		case "active":
 		case "cancelScheduled":

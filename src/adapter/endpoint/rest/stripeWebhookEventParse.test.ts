@@ -228,7 +228,10 @@ describe("parseStripeWebhookEvent", () => {
 						id: "cs_1",
 						customer: "cus_a",
 						subscription: "sub_a",
-						metadata: { product: "consultation-knowledge", tenant_id: "tenant-a" },
+						metadata: {
+							product: "consultation-knowledge",
+							tenant_id: "tenant-a",
+						},
 					},
 				},
 			}),

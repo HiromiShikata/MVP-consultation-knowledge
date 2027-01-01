@@ -26,6 +26,7 @@ export type R2BucketObjectLike = {
 		key: string,
 		options?: { range?: { offset: number; length?: number } },
 	): Promise<R2ObjectBodyLike | null>;
+	head(key: string): Promise<{ size: number } | null>;
 	delete(key: string): Promise<void>;
 	createMultipartUpload(
 		key: string,
@@ -71,6 +72,11 @@ export class R2ObjectStorage implements ObjectStorage {
 				object.httpMetadata?.contentType ?? "application/octet-stream",
 			sizeBytes: object.size,
 		};
+	}
+
+	async head(key: string) {
+		const object = await this.bucket.head(key);
+		return object === null ? null : { sizeBytes: object.size };
 	}
 
 	async delete(key: string) {

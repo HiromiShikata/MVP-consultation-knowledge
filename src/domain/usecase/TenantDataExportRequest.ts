@@ -14,10 +14,28 @@ import type {
 export const tenantDataExportFilesKeyOf = (objectKey: string): string =>
 	objectKey.replace(/\.json$/, "-files.json");
 
+/** One stored file of an export: its object key, its file name, and its size when the storage reports one. */
+export type TenantDataExportFileEntry = {
+	key: string;
+	name: string;
+	sizeBytes: number | null;
+};
+
 const withoutColumns = (row: TenantDataRow, columns: string[]) =>
 	Object.fromEntries(
 		Object.entries(row).filter(([key]) => !columns.includes(key)),
 	);
+
+const fileNameOf = (key: string): string => key.split("/").pop() ?? key;
+
+/** Reads the size with head, so the stored file body is never loaded. */
+const fileEntryOf = async (
+	objectStorage: ObjectStorage,
+	key: string,
+): Promise<TenantDataExportFileEntry> => {
+	const object = await objectStorage.head(key);
+	return { key, name: fileNameOf(key), sizeBytes: object?.sizeBytes ?? null };
+};
 
 export async function TenantDataExportRequest(
 	deps: {
@@ -60,7 +78,10 @@ export async function TenantDataExportRequest(
 		);
 		const objectKey = `tenant-exports/${input.tenantId}/${id}.json`;
 		await deps.objectStorage.put(objectKey, bytes.buffer, "application/json");
-		const manifest = new TextEncoder().encode(JSON.stringify(storedObjectKeys));
+		const fileEntries: TenantDataExportFileEntry[] = [];
+		for (const key of storedObjectKeys)
+			fileEntries.push(await fileEntryOf(deps.objectStorage, key));
+		const manifest = new TextEncoder().encode(JSON.stringify(fileEntries));
 		await deps.objectStorage.put(
 			tenantDataExportFilesKeyOf(objectKey),
 			manifest.buffer,

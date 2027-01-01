@@ -606,7 +606,10 @@ describe("POST /stripe/webhook", () => {
 					type: "subscription_details",
 					subscription_details: {
 						subscription: "sub_tenant-a",
-						metadata: { product: "consultation-knowledge", tenant_id: "tenant-a" },
+						metadata: {
+							product: "consultation-knowledge",
+							tenant_id: "tenant-a",
+						},
 					},
 				},
 				lines: { data: [{ period: { start: 1769904000, end: 1772323200 } }] },

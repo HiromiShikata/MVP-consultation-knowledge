@@ -67,6 +67,8 @@ export interface ObjectStorage {
 		contentType: string;
 		sizeBytes: number;
 	} | null>;
+	/** Reads the stored size of an object without reading its body. Returns null when the object is missing. */
+	head(key: string): Promise<{ sizeBytes: number } | null>;
 	delete(key: string): Promise<void>;
 	createMultipartUpload(
 		key: string,

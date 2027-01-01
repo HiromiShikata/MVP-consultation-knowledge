@@ -163,7 +163,9 @@ describe("tenant data export routes", () => {
 		const { app } = setup(allowed);
 		await app.request("/api/tenant/data-exports", { method: "POST" });
 		const listed = await app.request("/api/tenant/data-exports/export-1/files");
-		expect(await listed.json()).toEqual({ items: [{ index: 0 }] });
+		expect(await listed.json()).toEqual({
+			items: [{ index: 0, name: "r-a.webm", sizeBytes: 7 }],
+		});
 		const file = await app.request("/api/tenant/data-exports/export-1/files/0");
 		expect(file.status).toBe(200);
 		expect(await file.text()).toBe("AUDIO-A");

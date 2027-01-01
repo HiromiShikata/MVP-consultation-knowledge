@@ -17,6 +17,10 @@ export class InMemoryObjectStorage {
 		this.objects.set(key, { bytes, contentType });
 		return { sizeBytes: bytes.byteLength };
 	}
+	async head(key: string) {
+		const object = this.objects.get(key);
+		return object ? { sizeBytes: object.bytes.byteLength } : null;
+	}
 	async get(key: string) {
 		this.getCalls.push(key);
 		const object = this.objects.get(key);

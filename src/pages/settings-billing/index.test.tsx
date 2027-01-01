@@ -169,7 +169,9 @@ describe("settings billing page: contract figures from the response", () => {
 		render(<SettingsBillingPage tenantSlug="kakuu" />);
 		await screen.findByText("44,000円（税込）");
 		expect(screen.getByText("40,000円")).toBeInTheDocument();
-		expect(screen.getByText("録音 25 時間 / 質問 100 回（月）")).toBeInTheDocument();
+		expect(
+			screen.getByText("録音 25 時間 / 質問 100 回（月）"),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText("2026年12月2日〜2027年1月31日"),
 		).toBeInTheDocument();

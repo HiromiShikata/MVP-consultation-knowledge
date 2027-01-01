@@ -18,6 +18,7 @@ import type { TenantContractRepository } from "../../../domain/usecase/adapter-i
 import type { TenantDataExportRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataExportRepository";
 import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
 import {
+	type TenantDataExportFileEntry,
 	TenantDataExportRequest,
 	tenantDataExportFilesKeyOf,
 } from "../../../domain/usecase/TenantDataExportRequest";
@@ -46,6 +47,16 @@ const exportSummaryJson = (dataExport: TenantDataExport) => ({
 	requestedAtIso: dataExport.requestedAtIso,
 	expiresAtIso: dataExport.expiresAtIso,
 });
+
+const isFileEntry = (value: unknown): value is TenantDataExportFileEntry =>
+	typeof value === "object" &&
+	value !== null &&
+	"key" in value &&
+	typeof value.key === "string" &&
+	"name" in value &&
+	typeof value.name === "string" &&
+	"sizeBytes" in value &&
+	(typeof value.sizeBytes === "number" || value.sizeBytes === null);
 
 export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 	const routes = new Hono();
@@ -166,7 +177,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 		});
 	});
 
-	/** Lists the stored files of one export by index. The files are not loaded here. */
+	/** Lists the stored files of one export by index, with each file's name and size. The files are not loaded here. */
 	routes.get("/tenant/data-exports/:id/files", async (context) => {
 		const guarded = await guard(context);
 		if ("response" in guarded) return guarded.response;
@@ -176,10 +187,14 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			deps.clock.nowIso(),
 		);
 		if (typeof dataExport === "string") return refuse(context, dataExport);
-		const keys = await readFileManifest(dataExport);
-		if (keys === null) return errorResponse(context, "notFound", 404);
+		const entries = await readFileManifest(dataExport);
+		if (entries === null) return errorResponse(context, "notFound", 404);
 		return context.json({
-			items: keys.map((_, index) => ({ index })),
+			items: entries.map(({ name, sizeBytes }, index) => ({
+				index,
+				name,
+				sizeBytes,
+			})),
 		});
 	});
 
@@ -195,10 +210,10 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			deps.clock.nowIso(),
 		);
 		if (typeof dataExport === "string") return refuse(context, dataExport);
-		const keys = await readFileManifest(dataExport);
-		const key = keys?.[Number(index)];
-		if (key === undefined) return errorResponse(context, "notFound", 404);
-		const object = await deps.objectStorage.get(key, null);
+		const entries = await readFileManifest(dataExport);
+		const entry = entries?.[Number(index)];
+		if (entry === undefined) return errorResponse(context, "notFound", 404);
+		const object = await deps.objectStorage.get(entry.key, null);
 		if (object === null) return errorResponse(context, "notFound", 404);
 		await recordDownload(context, guarded.who, dataExport.id);
 		return new Response(object.body, {
@@ -209,10 +224,10 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 		});
 	});
 
-	/** Reads only the manifest of file keys, which is small, not the export body. */
+	/** Reads only the manifest of file entries, which is small, not the export body. */
 	const readFileManifest = async (
 		dataExport: TenantDataExport,
-	): Promise<string[] | null> => {
+	): Promise<TenantDataExportFileEntry[] | null> => {
 		if (dataExport.objectKey === null) return null;
 		const manifest = await deps.objectStorage.get(
 			tenantDataExportFilesKeyOf(dataExport.objectKey),
@@ -220,10 +235,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 		);
 		if (manifest === null) return null;
 		const parsed: unknown = await new Response(manifest.body).json();
-		return Array.isArray(parsed) &&
-			parsed.every((key): key is string => typeof key === "string")
-			? parsed
-			: null;
+		return Array.isArray(parsed) && parsed.every(isFileEntry) ? parsed : null;
 	};
 
 	return routes;

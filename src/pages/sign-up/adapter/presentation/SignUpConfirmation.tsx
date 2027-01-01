@@ -70,9 +70,7 @@ export default function SignUpConfirmation({
 		<div className="sign-up-confirm-stack">
 			<PageHeading title="申込みの最終確認" />
 			<SectionCard title="契約内容">
-				{plan !== null && (
-					<LabelValueList items={contractRows(plan)} />
-				)}
+				{plan !== null && <LabelValueList items={contractRows(plan)} />}
 				{plan === null && !loadFailed && <p role="status">読み込み中</p>}
 			</SectionCard>
 			<SectionCard title="規約・表示">

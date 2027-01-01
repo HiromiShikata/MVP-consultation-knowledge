@@ -40,14 +40,12 @@ export default function UserCsvImportForm({
 				<CsvFormatGuide
 					columns={[...USER_CSV_COLUMNS, "役職（任意）", "経験開始年（任意）"]}
 					sampleRows={USER_CSV_SAMPLE_ROWS.map((row) => [...row, "", ""])}
-					sampleCsvText={
-						[
-							[...USER_CSV_COLUMNS, "役職", "経験開始年"],
-							...USER_CSV_SAMPLE_ROWS.map((row) => [...row, "", ""]),
-						]
-							.map((row) => row.join(","))
-							.join("\n") + "\n"
-					}
+					sampleCsvText={`${[
+						[...USER_CSV_COLUMNS, "役職", "経験開始年"],
+						...USER_CSV_SAMPLE_ROWS.map((row) => [...row, "", ""]),
+					]
+						.map((row) => row.join(","))
+						.join("\n")}\n`}
 					sampleFileName="users-sample.csv"
 				/>
 				<Label htmlFor="user-csv-file">CSV ファイル</Label>
