@@ -1,3 +1,6 @@
+import type { TermsDocumentKind } from "../../../domain/entity/TermsDocument";
+import type { SignUpStep } from "../../sign-up/domain/SignUp";
+import { TERMS_DOCUMENT_KIND_BY_PATH } from "../../terms-document/domain/termsDocumentCatalog";
 import {
 	parseConsultationListQuery,
 	type ConsultationListQuery,
@@ -8,6 +11,7 @@ import {
 } from "../../reference-document-detail/domain/referenceDocumentDetail";
 
 export type TenantRoute =
+	| { screen: "settingsSso"; tenantSlug: string }
 	| { screen: "home"; tenantSlug: string }
 	| {
 			screen: "consultations";
@@ -73,6 +77,9 @@ export type TenantRoute =
 	  };
 
 export type AppRoute =
+	| { screen: "pricing" }
+	| { screen: "signUp"; step: SignUpStep }
+	| { screen: "termsDocument"; kind: TermsDocumentKind }
 	| { screen: "login" }
 	| { screen: "invitationAccept"; token: string }
 	| { screen: "account" }
@@ -194,6 +201,8 @@ function parseTenantRoute(
 			return { screen: "settingsRoleDetail", tenantSlug, roleId: third };
 		return null;
 	}
+	if (second === "sso" && segments.length === 2)
+		return { screen: "settingsSso", tenantSlug };
 	if (second === "audit-log" && segments.length === 2)
 		return {
 			screen: "settingsAuditLog",
@@ -217,6 +226,19 @@ export function parseAppRoute(pathname: string, search: string): AppRoute {
 	const adminDetail = pathname.match(/^\/admin\/tenants\/([^/]+)$/);
 	if (adminDetail)
 		return { screen: "adminTenantDetail", slug: decode(adminDetail[1]) };
+	if (pathname === "/pricing") return { screen: "pricing" };
+	if (pathname === "/sign-up") return { screen: "signUp", step: "account" };
+	if (pathname === "/sign-up/verify-email")
+		return { screen: "signUp", step: "emailVerification" };
+	if (pathname === "/sign-up/confirm")
+		return { screen: "signUp", step: "confirmation" };
+	if (pathname in TERMS_DOCUMENT_KIND_BY_PATH)
+		return {
+			screen: "termsDocument",
+			kind: TERMS_DOCUMENT_KIND_BY_PATH[
+				pathname as keyof typeof TERMS_DOCUMENT_KIND_BY_PATH
+			],
+		};
 	const tenant = pathname.match(TENANT_PATH);
 	if (tenant) {
 		const route = parseTenantRoute(decode(tenant[1]), tenant[2] ?? "", query);
