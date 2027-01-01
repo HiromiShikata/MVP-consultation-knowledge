@@ -44,6 +44,8 @@ The WAV files are not in this repository. Supply them to the walkthrough as desc
 
 ## Configuration
 
+`wrangler.toml` is the local configuration used by `setup:local` and `start:local`, with the local placeholder database. `wrangler.production.toml` is the production configuration, with the production D1 database and R2 bucket names, the `AI` binding and the production variables; its `database_id` is a placeholder to replace before use, and no script in this repository reads it.
+
 - `AI_DAILY_NEURON_LIMIT`: daily estimated Neuron limit per UTC day between 0 and 9000. Unset or empty means 0, so AI stays off until a value is set. Each AI call reserves its estimate before it runs, and a call whose reservation would take the day's total above the limit is refused, including when calls run at the same time. Invalid or out-of-range values stop AI calls. At the maximum of 9000, the daily fee is at most 0.099 US dollars (9,000 Neurons at the official price of 0.011 US dollars per 1,000 Neurons).
 
 The limit counts only the Neurons this application reserves. It does not count other Workers AI usage in the Cloudflare account, and the estimates can differ from the Neurons Cloudflare bills, so the limit reduces the risk of charges but cannot guarantee zero charges. Usage resets at 00:00 UTC (09:00 Japan time). A limit of 0 keeps AI disabled after the reset as well.

@@ -53,7 +53,7 @@ type Bindings = {
 
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
-function createDeps(env: Bindings): AppDeps {
+export function createDeps(env: Bindings): AppDeps {
 	const consultation = new D1ConsultationRepository(env.DB);
 	const recording = new D1ConsultationRecordingRepository(env.DB);
 	const objects = new R2ConsultationObjectStore(env.OBJECTS);
