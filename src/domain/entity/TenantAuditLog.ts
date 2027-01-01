@@ -5,6 +5,7 @@ export const TENANT_AUDIT_TARGET_TYPES = [
 	"invitation",
 	"tenant",
 	"session",
+	"contract",
 ] as const;
 export type TenantAuditTargetType = (typeof TENANT_AUDIT_TARGET_TYPES)[number];
 export const TENANT_AUDIT_ACTIONS = [
@@ -26,6 +27,11 @@ export const TENANT_AUDIT_ACTIONS = [
 	"invitationAccept",
 	"tenantSettingsUpdate",
 	"tenantStatusUpdate",
+	"contractStart",
+	"contractCancel",
+	"contractWithdraw",
+	"contractEnd",
+	"contractPaymentFailed",
 ] as const;
 export type TenantAuditAction = (typeof TENANT_AUDIT_ACTIONS)[number];
 export type TenantAuditLog = {
