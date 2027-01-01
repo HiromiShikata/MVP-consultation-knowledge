@@ -62,3 +62,33 @@ export async function recordRequestAudit(
 			});
 	}
 }
+
+/**
+ * Records a change that no person operated, such as a payment notice from
+ * Stripe or a scheduled job. The actor is null in the log.
+ */
+export async function recordSystemAudit(
+	deps: KnowledgeDeps,
+	input: {
+		tenantId: string;
+		action: TenantAuditAction;
+		targetType: TenantAuditTargetType;
+		targetId: string | null;
+	},
+) {
+	await TenantAuditLogRecord(
+		{
+			auditLogs: deps.auditLogs,
+			clock: deps.clock,
+			newId: deps.newSessionToken,
+		},
+		{
+			tenantId: input.tenantId,
+			userId: null,
+			action: input.action,
+			targetType: input.targetType,
+			targetId: input.targetId,
+			clientIp: null,
+		},
+	);
+}
