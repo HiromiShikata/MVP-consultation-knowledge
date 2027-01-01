@@ -6,6 +6,7 @@ export type Tenant = {
 	retentionDays: number;
 	minimumExperienceYears?: number;
 	status: "active" | "stopped";
+	stoppedAtIso?: string | null;
 };
 
 export const DEFAULT_RETENTION_DAYS = 1095;
