@@ -17,7 +17,7 @@ export type ReserveAiNeuronsInput = {
 export type ReserveAiNeuronsDeps = {
 	readAccountNeuronUsage: typeof readAccountNeuronUsage;
 	reserveNeuronBudget: typeof reserveNeuronBudget;
-	logError: (message: string, detail: string) => void;
+	logError: (message: string, detail?: string) => void;
 };
 
 export async function reserveAiNeurons(
@@ -37,21 +37,16 @@ export async function reserveAiNeurons(
 		}
 	}
 	if (limit === 0) return false;
-	if (
-		(accountId !== undefined || token !== undefined) &&
-		(!accountId || !token)
-	) {
-		deps.logError(
-			"AI account usage settings are incomplete",
-			"set both AI_ACCOUNT_USAGE_ACCOUNT_ID and AI_ACCOUNT_USAGE_TOKEN",
-		);
+	if (!accountId || !token) {
+		deps.logError("AI account usage settings are missing");
 		return false;
 	}
 	try {
-		const accountNeurons =
-			accountId && token
-				? await deps.readAccountNeuronUsage(accountId, token, now)
-				: undefined;
+		const accountNeurons = await deps.readAccountNeuronUsage(
+			accountId,
+			token,
+			now,
+		);
 		return await deps.reserveNeuronBudget(db, neurons, now, {
 			limit,
 			accountNeurons,
