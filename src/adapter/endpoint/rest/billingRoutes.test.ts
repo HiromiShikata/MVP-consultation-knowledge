@@ -403,7 +403,7 @@ describe("POST /billing/checkout", () => {
 				name: "createCheckoutSession",
 				input: {
 					tenantId: "tenant-a",
-					productKey: "meeting-facilitator",
+					productKey: "consultation-knowledge",
 					priceId: "price_standard",
 					successUrl:
 						"https://example.test/acme/settings/billing?checkout=success",
@@ -606,7 +606,7 @@ describe("POST /stripe/webhook", () => {
 					type: "subscription_details",
 					subscription_details: {
 						subscription: "sub_tenant-a",
-						metadata: { product: "meeting-facilitator", tenant_id: "tenant-a" },
+						metadata: { product: "consultation-knowledge", tenant_id: "tenant-a" },
 					},
 				},
 				lines: { data: [{ period: { start: 1769904000, end: 1772323200 } }] },
@@ -708,7 +708,7 @@ describe("POST /stripe/webhook", () => {
 	});
 });
 
-const productKey = "meeting-facilitator";
+const productKey = "consultation-knowledge";
 const laterSeconds = nowSeconds + 60;
 
 const invoiceEvent = (

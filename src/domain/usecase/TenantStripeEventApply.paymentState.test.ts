@@ -179,12 +179,12 @@ describe("payment state acceptance", () => {
 			cancelRequestedAtIso: null,
 		},
 	])(
-		"$name leaves meetings and bots stopped while billing and export remain usable",
+		"$name leaves consultations and questions stopped while billing and export remain usable",
 		async ({ events, cancelRequestedAtIso }) => {
 			const { contract } = await apply(events);
 			expect(contract?.cancelRequestedAtIso).toBe(cancelRequestedAtIso);
 			expect(TenantAccessResolve({ contract, nowIso: eventTimeIso })).toEqual({
-				meetingsAndBots: false,
+				consultationsAndQuestions: false,
 				billingAndExport: true,
 			});
 		},
@@ -231,7 +231,7 @@ describe("payment state acceptance", () => {
 			);
 			expect(contract?.cancelRequestedAtIso).toBe(cancelRequestedAtIso);
 			expect(TenantAccessResolve({ contract, nowIso: eventTimeIso })).toEqual({
-				meetingsAndBots: true,
+				consultationsAndQuestions: true,
 				billingAndExport: true,
 			});
 		},
@@ -249,7 +249,7 @@ describe("payment state acceptance", () => {
 				contract: await contracts.findByTenantId("tenant-a"),
 				nowIso: eventTimeIso,
 			}),
-		).toEqual({ meetingsAndBots: true, billingAndExport: true });
+		).toEqual({ consultationsAndQuestions: true, billingAndExport: true });
 
 		await TenantStripeEventApply(deps, paymentFailed());
 		expect(
@@ -257,7 +257,7 @@ describe("payment state acceptance", () => {
 				contract: await contracts.findByTenantId("tenant-a"),
 				nowIso: eventTimeIso,
 			}),
-		).toEqual({ meetingsAndBots: false, billingAndExport: true });
+		).toEqual({ consultationsAndQuestions: false, billingAndExport: true });
 	});
 
 	it("ends access on deletion and schedules deletion 90 days after the period end", async () => {
@@ -265,7 +265,7 @@ describe("payment state acceptance", () => {
 		expect(contract?.status).toBe("ended");
 		expect(contract?.deletionScheduledAtIso).toBe("2026-05-02T00:00:00.000Z");
 		expect(TenantAccessResolve({ contract, nowIso: eventTimeIso })).toEqual({
-			meetingsAndBots: false,
+			consultationsAndQuestions: false,
 			billingAndExport: true,
 		});
 	});
@@ -314,6 +314,6 @@ describe("payment state acceptance", () => {
 				contract: storedBeforeChange,
 				nowIso: eventTimeIso,
 			}),
-		).toEqual({ meetingsAndBots: true, billingAndExport: true });
+		).toEqual({ consultationsAndQuestions: true, billingAndExport: true });
 	});
 });

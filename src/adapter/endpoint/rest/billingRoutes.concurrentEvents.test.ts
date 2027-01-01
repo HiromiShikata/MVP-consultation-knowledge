@@ -15,7 +15,7 @@ const nowIso = "2026-02-10T00:00:00.000Z";
 const nowSeconds = Date.parse(nowIso) / 1000;
 const periodStart = nowSeconds;
 const periodEnd = nowSeconds + 28 * 86_400;
-const metadata = { product: "meeting-facilitator", tenant_id: "tenant-a" };
+const metadata = { product: "consultation-knowledge", tenant_id: "tenant-a" };
 
 const eventTypes = [
 	"checkout.session.completed",

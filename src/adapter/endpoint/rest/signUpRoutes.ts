@@ -156,7 +156,7 @@ export function createSignUpRoutes(deps: SignUpRouteDeps) {
 		});
 		context.header(
 			"Set-Cookie",
-			`facilitator_session=${sessionToken}; HttpOnly;${new URL(context.req.url).protocol === "https:" ? " Secure;" : ""} SameSite=Lax; Path=/`,
+			`knowledge_session=${sessionToken}; HttpOnly;${new URL(context.req.url).protocol === "https:" ? " Secure;" : ""} SameSite=Lax; Path=/`,
 		);
 		return context.json({ ok: true, tenantId: result.tenantId });
 	});

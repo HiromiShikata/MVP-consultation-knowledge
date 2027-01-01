@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
+import { apiRequest } from "../../../../adapter/repository/http/apiRequest";
 import type {
 	PricingPlanReadState,
 	PricingPlanResponse,
@@ -21,7 +21,7 @@ export function usePricingPlanRead(): PricingPlanReadState {
 	});
 	useEffect(() => {
 		let active = true;
-		facilitatorApiClient<PricingPlanResponse>("/plan")
+		apiRequest<PricingPlanResponse>("/plan")
 			.then((response) => {
 				if (active) setState({ status: "ready", plan: response.plan });
 			})

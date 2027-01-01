@@ -2,7 +2,7 @@ export type Plan = {
 	id: string;
 	monthlyAmountExcludingTaxYen: number;
 	monthlyAmountIncludingTaxYen: number;
-	includedMeetingMinutes: number;
+	includedRecordingMinutes: number;
 	billingPeriod: "monthly";
 	stripePriceId: string;
 	stripeTaxRateId?: string;

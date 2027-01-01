@@ -13,7 +13,7 @@ const validInput = {
 	protocol: "openIdConnect" as const,
 	enabled: true,
 	issuer: "https://idp.example.com",
-	clientId: "facilitator-client",
+	clientId: "knowledge-client",
 	clientSecret: "client-secret-value",
 };
 
@@ -73,7 +73,7 @@ describe("TenantIdentityProviderSave", () => {
 				protocol: "openIdConnect",
 				enabled: true,
 				issuer: "https://idp.example.com",
-				clientId: "facilitator-client",
+				clientId: "knowledge-client",
 				updatedAtIso: "2026-12-28T00:00:00.000Z",
 			},
 		});
@@ -141,7 +141,7 @@ describe("TenantIdentityProviderSave", () => {
 					protocol: "openIdConnect",
 					enabled: row.enabled,
 					issuer: "https://idp.example.com",
-					clientId: "facilitator-client",
+					clientId: "knowledge-client",
 					updatedAtIso: "2026-12-28T00:00:00.000Z",
 				},
 			});
@@ -156,7 +156,7 @@ describe("TenantIdentityProviderSave", () => {
 					identityProviderSecretAssociatedData(
 						"tenant-a",
 						"https://idp.example.com",
-						"facilitator-client",
+						"knowledge-client",
 					),
 				),
 			).resolves.toBe("client-secret-value");

@@ -25,7 +25,7 @@ export function usePaidSignUpInvited(): boolean {
 	return useContext(AuthConfigContext)?.paidSignUpInvited === true;
 }
 
-const rememberedKey = "facilitator-paid-sign-up-enabled";
+const rememberedKey = "consultation-knowledge-paid-sign-up-enabled";
 
 export function rememberedPaidSignUpEnabled(): boolean {
 	try {

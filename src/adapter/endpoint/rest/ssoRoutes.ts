@@ -89,7 +89,7 @@ export function createSsoRoutes(deps: SsoRouteDeps) {
 			? (await deps.tenants.list()).find((row) => row.id === user.tenantId)
 			: undefined;
 		const location = tenant
-			? `/${tenant.slug}/meetings?q=&status=&organization=`
+			? `/t/${tenant.slug}/consultations`
 			: "/login";
 		return {
 			location: new URL(location, url).toString(),
