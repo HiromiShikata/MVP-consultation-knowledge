@@ -9,10 +9,8 @@ describe("CsvFormatGuide", () => {
 		render(
 			<CsvFormatGuide
 				columns={["組織名", "親の組織名"]}
-				sampleRows={[["例 業務支援部", "勤怠サービス（見本）"]]}
-				sampleCsvText={
-					"組織名,親の組織名\n例 業務支援部,勤怠サービス（見本）\n"
-				}
+				sampleRows={[["例 業務支援部", "勤怠サービス"]]}
+				sampleCsvText={"組織名,親の組織名\n例 業務支援部,勤怠サービス\n"}
 				sampleFileName="organizations-sample.csv"
 			/>,
 		);
@@ -25,7 +23,7 @@ describe("CsvFormatGuide", () => {
 		});
 		expect(link.getAttribute("download")).toBe("organizations-sample.csv");
 		expect(decodeURIComponent(link.getAttribute("href") ?? "")).toBe(
-			"data:text/csv;charset=utf-8,組織名,親の組織名\n例 業務支援部,勤怠サービス（見本）\n",
+			"data:text/csv;charset=utf-8,組織名,親の組織名\n例 業務支援部,勤怠サービス\n",
 		);
 	});
 });

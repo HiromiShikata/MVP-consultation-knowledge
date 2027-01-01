@@ -10,36 +10,36 @@ describe("parseOrganizationCsv", () => {
 	test("accepts a UTF-8 BOM and quoted fields", () => {
 		expect(
 			parseOrganizationCsv(
-				'\ufeff組織名,親の組織名\n"勤怠サービス（見本）",\n"開発","勤怠サービス（見本）"',
+				'\ufeff組織名,親の組織名\n"勤怠サービス",\n"開発","勤怠サービス"',
 			),
 		).toEqual({
 			ok: true,
 			rows: [
-				{ name: "勤怠サービス（見本）", parentName: null },
-				{ name: "開発", parentName: "勤怠サービス（見本）" },
+				{ name: "勤怠サービス", parentName: null },
+				{ name: "開発", parentName: "勤怠サービス" },
 			],
 		});
 	});
 	const cases = [
 		{
 			name: "parses roots and children",
-			text: "組織名,親の組織名\n勤怠サービス（見本）,\n開発,勤怠サービス（見本）",
+			text: "組織名,親の組織名\n勤怠サービス,\n開発,勤怠サービス",
 			expected: {
 				ok: true,
 				rows: [
-					{ name: "勤怠サービス（見本）", parentName: null },
-					{ name: "開発", parentName: "勤怠サービス（見本）" },
+					{ name: "勤怠サービス", parentName: null },
+					{ name: "開発", parentName: "勤怠サービス" },
 				],
 			},
 		},
 		{
 			name: "rejects a missing header",
-			text: "勤怠サービス（見本）,\n開発,勤怠サービス（見本）",
+			text: "勤怠サービス,\n開発,勤怠サービス",
 			errorLine: 1,
 		},
 		{
 			name: "rejects columns other than the exact header",
-			text: "組織名,親組織\n勤怠サービス（見本）,",
+			text: "組織名,親組織\n勤怠サービス,",
 			errorLine: 1,
 		},
 		{
@@ -54,12 +54,12 @@ describe("parseOrganizationCsv", () => {
 		},
 		{
 			name: "rejects duplicate organization names",
-			text: "組織名,親の組織名\n勤怠サービス（見本）,\n勤怠サービス（見本）,",
+			text: "組織名,親の組織名\n勤怠サービス,\n勤怠サービス,",
 			errorLine: 3,
 		},
 		{
 			name: "rejects a parent cycle",
-			text: "組織名,親の組織名\n開発,勤怠サービス（見本）\n勤怠サービス（見本）,開発",
+			text: "組織名,親の組織名\n開発,勤怠サービス\n勤怠サービス,開発",
 			errorLine: 2,
 		},
 	];

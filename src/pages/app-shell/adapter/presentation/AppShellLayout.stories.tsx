@@ -6,7 +6,7 @@ const meta = {
 	args: {
 		children: <h1>相談</h1>,
 		productName: "相談ナレッジ",
-		tenantName: "勤怠サービス（見本）",
+		tenantName: "勤怠サービス",
 		userName: "山田 花子",
 		navigationItems: [
 			{ key: "home", label: "ホーム", href: "/t/sample-kintai/home" },

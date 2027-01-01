@@ -38,6 +38,8 @@ The three sample recordings are synthetic. Each was generated from a scripted di
 
 Attribution: the voices `jf_tebukuro`, `jf_gongitsune` and `jm_kumo` were trained in part on the Koniwa `tnc` corpus, which is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.ja), and whose original voice sources are listed on the corpus page. Sources: [Koniwa](https://github.com/koniwa/koniwa) and [VOICES.md](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md). Any display or distribution of the sample audio must keep this credit.
 
+Consultation 1 was synthesized first; the audio of the product name was then cut out of that recording in two places, and the sample product name on screen is the shortened name (勤怠クラウド) accordingly.
+
 The WAV files are not in this repository. Supply them to the walkthrough as described above, or upload them in the recording panel.
 
 ## Configuration

@@ -1,4 +1,4 @@
-const SAMPLE_COMPANY_NAMES = ["勤怠サービス（見本）"];
+const SAMPLE_COMPANY_NAMES = ["勤怠サービス"];
 
 const COMPANY_NAME_SHAPE =
 	/[^\s"\\,、。]{1,30}(?:株式会社|有限会社|合同会社|組織|工業|商事)/g;

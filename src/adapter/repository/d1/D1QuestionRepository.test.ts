@@ -43,7 +43,7 @@ function openDatabase() {
 
 function seed(sqlite: DatabaseSync) {
 	sqlite.exec(`
-		INSERT INTO tenants (id, company_name, slug, status, created_at) VALUES ('${TENANT}', '勤怠サービス（見本）', 'sample-kintai', 'active', '${NOW}');
+		INSERT INTO tenants (id, company_name, slug, status, created_at) VALUES ('${TENANT}', '勤怠サービス', 'sample-kintai', 'active', '${NOW}');
 		INSERT INTO tenants (id, company_name, slug, status, created_at) VALUES ('tenant-other', '別会社', 'other', 'active', '${NOW}');
 		INSERT INTO organizations (id, tenant_id, name, parent_id) VALUES ('org-honsha', '${TENANT}', '本社', NULL);
 		INSERT INTO organizations (id, tenant_id, name, parent_id) VALUES ('org-nishi', '${TENANT}', '西支店', NULL);

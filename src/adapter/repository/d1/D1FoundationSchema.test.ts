@@ -33,7 +33,7 @@ const byId = (left: { id: string }, right: { id: string }) =>
 const tenant = {
 	id: "tenant-sample-kintai",
 	slug: "sample-kintai",
-	companyName: "勤怠サービス（見本）",
+	companyName: "勤怠サービス",
 	industry: "事務",
 	retentionDays: 365,
 	minimumExperienceYears: 3,
@@ -68,7 +68,7 @@ describe("0001_foundation schema with the D1 repositories", () => {
 			{
 				id: "org-root",
 				tenantId: tenant.id,
-				name: "勤怠サービス（見本）",
+				name: "勤怠サービス",
 				parentId: null,
 			},
 			{
@@ -116,7 +116,7 @@ describe("0001_foundation schema with the D1 repositories", () => {
 			{
 				id: "org-root",
 				tenantId: tenant.id,
-				name: "勤怠サービス（見本）",
+				name: "勤怠サービス",
 				parentId: null,
 			},
 		]);

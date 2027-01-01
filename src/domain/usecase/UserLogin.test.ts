@@ -13,7 +13,7 @@ import { hashPassword } from "../entity/UserPassword";
 const tenant: Tenant = {
 	id: "t1",
 	slug: "sample-kintai",
-	companyName: "勤怠サービス（見本）",
+	companyName: "勤怠サービス",
 	status: "active",
 };
 const user = (overrides: Partial<User> = {}): User => ({

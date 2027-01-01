@@ -8,7 +8,7 @@ const meta: Meta<typeof TenantStatusPanel> = {
 		tenant: {
 			id: "t1",
 			slug: "sample-kintai",
-			companyName: "勤怠サービス（見本）",
+			companyName: "勤怠サービス",
 			industry: "勤怠クラウドサービス",
 			retentionDays: 1095,
 			status: "active",
@@ -33,7 +33,7 @@ export const Stopped: StoryObj<typeof TenantStatusPanel> = {
 		tenant: {
 			id: "t1",
 			slug: "sample-kintai",
-			companyName: "勤怠サービス（見本）",
+			companyName: "勤怠サービス",
 			industry: "勤怠クラウドサービス",
 			retentionDays: 1095,
 			status: "stopped",

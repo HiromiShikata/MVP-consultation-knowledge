@@ -49,7 +49,7 @@ const consultationOf = ({
 	status,
 	failureCode: null,
 	assignee: { id: "u-1", name: "架空の担当" },
-	organization: { id: "org-1", name: "勤怠サービス（見本） 本部" },
+	organization: { id: "org-1", name: "勤怠サービス 本部" },
 	participants: [{ id: "pa-1", displayName: SPEAKER }],
 	recording: null,
 	summary: hasSummary === false ? null : summary,

@@ -5,7 +5,7 @@ const meta = {
 	component: HeaderBar,
 	args: {
 		productName: "相談ナレッジ",
-		tenantName: "勤怠サービス（見本）",
+		tenantName: "勤怠サービス",
 		userName: "山田 花子",
 		navigationOpen: false,
 		onMenu: () => undefined,

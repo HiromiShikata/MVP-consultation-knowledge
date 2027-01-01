@@ -409,7 +409,7 @@ describe("foundation routes", () => {
 			app.request(
 				"/api/tenant",
 				jsonRequest("PUT", {
-					companyName: "勤怠サービス（見本）",
+					companyName: "勤怠サービス",
 					industry: "事務",
 					retentionDays,
 				}),

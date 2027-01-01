@@ -20,7 +20,7 @@ describe("findForbiddenCompanyNames", () => {
 	it("falls back to company-name shapes other than the sample names when no list is given", () => {
 		expect(
 			findForbiddenCompanyNames(
-				'{"tenant":"勤怠サービス（見本）","other":"別会社","client":"別組織"}',
+				'{"tenant":"勤怠サービス","other":"別会社","client":"別組織"}',
 				undefined,
 			),
 		).toEqual(["別組織"]);
