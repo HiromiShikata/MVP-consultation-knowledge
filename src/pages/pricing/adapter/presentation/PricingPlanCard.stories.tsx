@@ -13,8 +13,8 @@ export const Default = {
 			id: "monthly",
 			monthlyAmountIncludingTaxYen: 1100,
 			monthlyAmountExcludingTaxYen: 1000,
-			taxAmountYen: 100,
-			includedMeetingMinutes: 1800,
+			monthlyRecordingMinutes: 1800,
+			monthlyQuestionCount: 100,
 		},
 	},
 };

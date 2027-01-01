@@ -2,13 +2,11 @@ export type BillingContractStatus =
 	"awaitingPayment" | "active" | "paymentFailed" | "cancelScheduled" | "ended";
 
 export type BillingUsage = {
+	utcMonth: string;
 	recordingSeconds: number;
+	recordingLimitSeconds: number;
 	questionCount: number;
-};
-
-export type BillingLimit = {
-	recordingMinutes: number;
-	questionCount: number;
+	questionLimitCount: number;
 };
 
 export type BillingContract = {
@@ -21,7 +19,6 @@ export type BillingContract = {
 	monthlyAmountIncludingTaxYen: number;
 	monthlyAmountExcludingTaxYen: number;
 	usage: BillingUsage;
-	limit: BillingLimit;
 };
 
 export type BillingPayment = {
@@ -60,8 +57,8 @@ export const hoursLabel = (hours: number) => String(Number(hours.toFixed(1)));
 export const recordingHoursUsedLabel = (recordingSeconds: number) =>
 	hoursLabel(recordingSeconds / 3600);
 
-export const recordingHoursLimitLabel = (recordingMinutes: number) =>
-	hoursLabel(recordingMinutes / 60);
+export const recordingHoursLimitLabel = (recordingLimitSeconds: number) =>
+	hoursLabel(recordingLimitSeconds / 3600);
 
 export const nextRenewalIso = (periodEndIso: string) =>
 	new Date(Date.parse(periodEndIso) + 1).toISOString();

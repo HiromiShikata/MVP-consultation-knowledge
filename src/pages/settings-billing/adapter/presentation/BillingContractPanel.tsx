@@ -156,7 +156,7 @@ export default function BillingContractPanel({
 									},
 									{
 										label: "上限",
-										value: `録音 ${recordingHoursLimitLabel(contract.limit.recordingMinutes)} 時間 / 質問 ${contract.limit.questionCount} 回（月）`,
+										value: `録音 ${recordingHoursLimitLabel(contract.usage.recordingLimitSeconds)} 時間 / 質問 ${contract.usage.questionLimitCount} 回（月）`,
 									},
 								]),
 						{
@@ -176,14 +176,14 @@ export default function BillingContractPanel({
 							<ProgressBar
 								label="録音時間の利用状況"
 								value={contract.usage.recordingSeconds}
-								max={contract.limit.recordingMinutes * 60}
-								valueText={`今月の録音 ${recordingHoursUsedLabel(contract.usage.recordingSeconds)} / ${recordingHoursLimitLabel(contract.limit.recordingMinutes)} 時間`}
+								max={contract.usage.recordingLimitSeconds}
+								valueText={`今月の録音 ${recordingHoursUsedLabel(contract.usage.recordingSeconds)} / ${recordingHoursLimitLabel(contract.usage.recordingLimitSeconds)} 時間`}
 							/>
 							<ProgressBar
 								label="質問回数の利用状況"
 								value={contract.usage.questionCount}
-								max={contract.limit.questionCount}
-								valueText={`今月の質問 ${contract.usage.questionCount} / ${contract.limit.questionCount} 回`}
+								max={contract.usage.questionLimitCount}
+								valueText={`今月の質問 ${contract.usage.questionCount} / ${contract.usage.questionLimitCount} 回`}
 							/>
 						</div>
 					</SectionCard>

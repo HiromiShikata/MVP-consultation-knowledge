@@ -2,8 +2,8 @@ export type PricingPlan = {
 	id: string;
 	monthlyAmountIncludingTaxYen: number;
 	monthlyAmountExcludingTaxYen: number;
-	taxAmountYen: number;
-	includedMeetingMinutes: number;
+	monthlyRecordingMinutes: number;
+	monthlyQuestionCount: number;
 };
 
 export type PricingPlanResponse = { plan: PricingPlan };

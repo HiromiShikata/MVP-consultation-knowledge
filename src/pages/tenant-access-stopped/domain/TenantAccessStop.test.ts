@@ -9,8 +9,13 @@ const withStatus = (status: BillingContract["status"]): BillingContract => ({
 	currentPeriodEndIso: null,
 	cancelRequestedAtIso: null,
 	deletionScheduledAtIso: null,
-	usage: { recordingSeconds: 0, questionCount: 0 },
-	limit: { recordingMinutes: 1500, questionCount: 100 },
+	usage: {
+		utcMonth: "2026-12",
+		recordingSeconds: 0,
+		recordingLimitSeconds: 90000,
+		questionCount: 0,
+		questionLimitCount: 100,
+	},
 	monthlyAmountIncludingTaxYen: 1100,
 	monthlyAmountExcludingTaxYen: 1000,
 });

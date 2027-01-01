@@ -42,8 +42,8 @@ export type SignUpPlan = {
 	id: string;
 	monthlyAmountIncludingTaxYen: number;
 	monthlyAmountExcludingTaxYen: number;
-	taxAmountYen: number;
-	includedMeetingMinutes: number;
+	monthlyRecordingMinutes: number;
+	monthlyQuestionCount: number;
 };
 
 export type SignUpTermsKind =

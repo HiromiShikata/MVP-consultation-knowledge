@@ -109,8 +109,8 @@ function planResponse(): Response {
 			id: PLAN_ID,
 			monthlyAmountIncludingTaxYen: 41800,
 			monthlyAmountExcludingTaxYen: 38000,
-			taxAmountYen: 3800,
-			includedMeetingMinutes: 1800,
+			monthlyRecordingMinutes: 1800,
+			monthlyQuestionCount: 100,
 		},
 	});
 }
@@ -559,12 +559,12 @@ describe("SignUpPage verification step", () => {
 });
 
 describe("SignUpPage confirmation step", () => {
-	it("shows all eight contract rows with the plan amounts and hours", async () => {
+	it("shows the contract rows with the quantity, total, payment, provision and cancellation terms before the pay button", async () => {
 		render(<SignUpHost />);
 		await reachConfirmation();
 		for (const label of [
-			"役務の内容と分量",
-			"料金",
+			"分量",
+			"税込の総額",
 			"支払いの時期",
 			"支払いの方法",
 			"提供の時期",
@@ -574,9 +574,22 @@ describe("SignUpPage confirmation step", () => {
 		]) {
 			expect(screen.getByText(label)).toBeInTheDocument();
 		}
-		expect(screen.getByText(/30 時間/)).toBeInTheDocument();
-		expect(screen.getByText(/税込 41,800円/)).toBeInTheDocument();
-		expect(screen.getByText(/税抜価格 38,000円/)).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"録音 30 時間 / 月、質問 100 回 / 月、利用者数の上限なし",
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("41,800円（税抜 38,000円、消費税 3,800円）"),
+		).toBeInTheDocument();
+		const payButton = screen.getByRole("button", { name: PAY });
+		for (const label of ["分量", "税込の総額", "解約の方法と条件"]) {
+			const row = screen.getByText(label);
+			expect(
+				row.compareDocumentPosition(payButton) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		}
 	});
 
 	it("opens each document in a new tab at its own path", async () => {
