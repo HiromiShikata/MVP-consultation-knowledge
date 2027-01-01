@@ -281,6 +281,8 @@ try {
 		"npx",
 		[
 			"wrangler",
+			"--config",
+			"wrangler.local.toml",
 			"d1",
 			"execute",
 			databaseName,

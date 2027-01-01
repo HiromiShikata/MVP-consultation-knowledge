@@ -477,6 +477,8 @@ const runWrangler = (args) =>
 		"npx",
 		[
 			"wrangler",
+			"--config",
+			"wrangler.local.toml",
 			"d1",
 			"execute",
 			DATABASE_NAME,

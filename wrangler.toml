@@ -1,4 +1,6 @@
-name = "knowledge-foundation"
+# Production configuration. Default for every wrangler command; local commands pass --config wrangler.local.toml.
+# Replace database_id with the D1 database ID of the production environment before deploying.
+name = "mvp-consultation-knowledge"
 main = "worker.ts"
 compatibility_date = "2026-12-25"
 compatibility_flags = ["nodejs_compat"]
@@ -9,16 +11,21 @@ binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "knowledge-foundation"
-database_id = "local-only"
+database_name = "mvp-consultation-knowledge-apac"
+database_id = "replace-with-d1-database-id"
 migrations_dir = "migrations"
 
+[ai]
+binding = "AI"
+
 [vars]
-AI_MODE = "fixture"
+AI_MODE = "workersAi"
+NODE_ENV = "production"
+AI_DAILY_NEURON_LIMIT = "0"
 
 [[r2_buckets]]
 binding = "OBJECTS"
-bucket_name = "knowledge-foundation-objects"
+bucket_name = "mvp-consultation-knowledge-apac-objects"
 
 [triggers]
 crons = ["0 17 * * *"]

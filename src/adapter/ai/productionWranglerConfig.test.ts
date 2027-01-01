@@ -6,7 +6,7 @@ import { createDeps } from "../../../worker";
 import { reserveAiNeurons } from "./reserveAiNeurons";
 
 const configText = readFileSync(
-	fileURLToPath(new URL("../../../wrangler.production.toml", import.meta.url)),
+	fileURLToPath(new URL("../../../wrangler.toml", import.meta.url)),
 	"utf8",
 );
 
@@ -24,7 +24,7 @@ function tableValues(header: string): Record<string, string> {
 	return values;
 }
 
-describe("production wrangler configuration", () => {
+describe("wrangler configuration", () => {
 	it("names the production database, bucket and AI binding", () => {
 		expect(tableValues("[[d1_databases]]")).toMatchObject({
 			binding: "DB",
@@ -71,5 +71,16 @@ describe("production wrangler configuration", () => {
 		);
 		expect(reserved).toBe(false);
 		expect(reserveNeuronBudget).not.toHaveBeenCalled();
+	});
+});
+
+describe("local wrangler configuration", () => {
+	it("is never a production configuration", () => {
+		const localText = readFileSync(
+			fileURLToPath(new URL("../../../wrangler.local.toml", import.meta.url)),
+			"utf8",
+		);
+		const nodeEnv = localText.match(/^NODE_ENV\s*=\s*"(.*)"\s*$/m)?.[1];
+		expect(nodeEnv).not.toBe("production");
 	});
 });

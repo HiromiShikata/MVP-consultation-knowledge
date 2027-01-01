@@ -442,7 +442,7 @@ export function d1Rows<T = Record<string, any>>(sql: string): T[] {
   const wrangler = join(process.cwd(), "node_modules", ".bin", "wrangler");
   const output = execFileSync(
     process.execPath,
-    [wrangler, "d1", "execute", "knowledge-foundation", "--local", "--persist-to", requireEnv("KNOWLEDGE_PERSIST_TO"), "--command", sql, "--json"],
+    [wrangler, "--config", "wrangler.local.toml", "d1", "execute", "knowledge-foundation", "--local", "--persist-to", requireEnv("KNOWLEDGE_PERSIST_TO"), "--command", sql, "--json"],
     { encoding: "utf8", env: { ...process.env, WRANGLER_HIDE_BANNER: "true" }, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 },
   );
   const start = output.search(/^\[/m);
