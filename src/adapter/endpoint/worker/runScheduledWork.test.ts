@@ -74,6 +74,11 @@ const paidExtraWith = async (options: {
 		...paid,
 		audit: { ...paid.audit, tenantData },
 		operatorErrors: { ...paid.operatorErrors, states, mailSender },
+		attemptLimits: {
+			reserve: async () => ({ allowed: true }),
+			clear: async () => undefined,
+			deleteWindowsStartedBefore: async () => undefined,
+		},
 	};
 };
 
