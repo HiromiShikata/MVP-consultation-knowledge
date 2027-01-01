@@ -22,6 +22,10 @@ Open `http://localhost:8787/login`. Invitations do not send email; the invitatio
 
 `setup:local` applies the D1 migrations and loads fictional sample users, consultations, and reference documents. `start:local` builds the frontend and runs the Worker locally on port 8787 (or `PORT`). To run the scripted sample walkthrough, keep the app running and use a second terminal. Run `KNOWLEDGE_SEED_PASSWORD='<local sample password>' npm run sample:local`; the walkthrough uses the same password as the seeded users. Set `SAMPLE_RECORDING_DIR` to a directory containing the three sample WAV recordings to use audio; otherwise it creates silent chunks.
 
+## Run the local end-to-end tests
+
+`npm run e2e:local` starts two local Workers (paid sign-up off on port 18811, on on port 18813) with local D1 databases, and a fake external server (port 18812) that stands in for Stripe and the mail service. Outbound calls to any other host are refused. Run `npx playwright install chromium` once before the first run. The screenshots are written to `E2E_SCREENSHOT_DIR` (default `test-results/e2e-screenshots`). To reuse servers that are already running on those ports, set `E2E_REUSE_SERVERS=1`.
+
 ## Sample consultation audio
 
 The three sample recordings are synthetic. Each was generated from a scripted dialogue with the Kokoro-82M v1.0 text-to-speech model (model weights under Apache-2.0: https://huggingface.co/hexgrad/Kokoro-82M), using `kokoro-onnx` with `kokoro-v1.0.onnx` and `voices-v1.0.bin`. The staff speaker uses `jf_alpha`. Consultation 1 uses `jf_tebukuro` for speaker P1 and `jm_kumo` for speaker P2. Consultation 2 uses `jm_kumo` for speakers P1 and P2, with speaker P2's pitch lowered to 0.92 times. Consultation 3 uses `jf_gongitsune` for speaker P1. The audio is synthesized, not recorded from the voice sources, and is 16 kHz mono 16-bit PCM.
