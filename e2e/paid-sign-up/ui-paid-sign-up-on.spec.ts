@@ -69,7 +69,7 @@ test("with paid sign-up on, a company reaches the final confirmation after verif
 	expect(blockedResponse.status()).toBe(403);
 	await productPage.goto(`/t/${account.slug}/consultations`);
 	await expect(
-		productPage.getByRole("heading", { name: "契約が有効ではありません" }),
+		productPage.getByRole("heading", { name: "お支払いを確認できません" }),
 	).toBeVisible();
 	await capture(productPage, "consultations-blocked-before-payment-on");
 	await productPage.close();

@@ -111,7 +111,7 @@ test("a paid contract stops on payment failure, resumes on payment, and after a 
 	);
 	await page.goto(`/t/${account.slug}/consultations`);
 	await expect(
-		page.getByRole("heading", { name: "契約が有効ではありません" }),
+		page.getByRole("heading", { name: "お支払いを確認できません" }),
 	).toBeVisible();
 	await capture(page, "payment-failed-stop-on");
 	expect((await page.request.get("/api/consultations")).status()).toBe(403);
@@ -156,7 +156,7 @@ test("a paid contract stops on payment failure, resumes on payment, and after a 
 	);
 	await page.goto(`/t/${account.slug}/consultations`);
 	await expect(
-		page.getByRole("heading", { name: "契約が有効ではありません" }),
+		page.getByRole("heading", { name: "契約期間が終了しました" }),
 	).toBeVisible();
 	await capture(page, "contract-ended-stop-on");
 	expect((await page.request.get("/api/consultations")).status()).toBe(403);
