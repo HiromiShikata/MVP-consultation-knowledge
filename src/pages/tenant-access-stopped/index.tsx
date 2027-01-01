@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ApiError } from "../../adapter/repository/http/apiRequest";
 import { apiFailureMessage } from "../../adapter/presentation/apiFailureMessage";
 import { formatJapaneseDate } from "../../adapter/presentation/formatJapaneseDate";
@@ -13,6 +13,9 @@ import {
 import { useBillingRead } from "../settings-billing/adapter/repository/useBillingRead";
 import TenantAccessStoppedScreen from "./adapter/presentation/TenantAccessStoppedScreen";
 import { useDocumentTitle } from "../useDocumentTitle";
+
+const checkoutInProgressMessage =
+	"お支払いの手続きを準備中です。しばらくしてから、もう一度お試しください";
 
 export default function TenantAccessStoppedPage({
 	children,
@@ -73,6 +76,7 @@ function ManagedTenantAccessStoppedPage({
 }) {
 	const { billing, failure } = useBillingRead();
 	const { busy, errorMessage, run } = useSingleAction();
+	const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
 	if (failure !== null) return <Alert>{apiFailureMessage(failure)}</Alert>;
 	if (billing === null) return <p role="status">読み込み中</p>;
 	const contract = billing.contract;
@@ -95,6 +99,13 @@ function ManagedTenantAccessStoppedPage({
 					);
 					return;
 				}
+				if (
+					failure instanceof ApiError &&
+					failure.code === "checkoutInProgress"
+				) {
+					setCheckoutNotice(checkoutInProgressMessage);
+					return;
+				}
 				throw failure;
 			},
 		);
@@ -107,15 +118,19 @@ function ManagedTenantAccessStoppedPage({
 			dataExportHref={`/${tenantSlug}/settings/data-export`}
 			planId={contract?.planId ?? null}
 			busy={busy}
-			errorMessage={errorMessage}
-			onOpenPortal={() =>
+			errorMessage={checkoutNotice ?? errorMessage}
+			onOpenPortal={() => {
+				setCheckoutNotice(null);
 				run(() =>
 					contract?.status === "awaitingPayment"
 						? startCheckout(contract.planId)
 						: redirect(openBillingPortal()),
-				)
-			}
-			onStartCheckout={(planId) => run(() => startCheckout(planId))}
+				);
+			}}
+			onStartCheckout={(planId) => {
+				setCheckoutNotice(null);
+				run(() => startCheckout(planId));
+			}}
 		/>
 	);
 }
