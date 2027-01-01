@@ -8,6 +8,7 @@ import {
 	InMemoryUserLoginChallengeRepository,
 	InMemoryUserRepository,
 	InMemoryUserTwoFactorAuthenticationRepository,
+	InMemoryUserTwoFactorDisableAttemptRepository,
 } from "./testing/inMemoryRepositories";
 import { base32Encode } from "./totp";
 import { encryptSecret, importSecretKey } from "./secretCipher";
@@ -63,6 +64,7 @@ const setup = async () => {
 			sessions: new InMemorySessionRepository(),
 			newSessionToken: () => "session-token",
 			isSuperAdmin: async () => false,
+			attempts: new InMemoryUserTwoFactorDisableAttemptRepository(),
 			secretKey,
 		},
 	};

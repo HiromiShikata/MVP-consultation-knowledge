@@ -7,6 +7,7 @@ import type {
 } from "../../../domain/usecase/adapter-interface/repository";
 import type { UserLoginChallengeRepository } from "../../../domain/usecase/adapter-interface/repository/UserLoginChallengeRepository";
 import type { UserTwoFactorAuthenticationRepository } from "../../../domain/usecase/adapter-interface/repository/UserTwoFactorAuthenticationRepository";
+import type { UserTwoFactorDisableAttemptRepository } from "../../../domain/usecase/adapter-interface/repository/UserTwoFactorDisableAttemptRepository";
 import { UserLoginTwoFactorVerify } from "../../../domain/usecase/UserLoginTwoFactorVerify";
 import { errorResponse, readJson } from "./auth";
 import { SESSION_COOKIE_NAME } from "./authRoutes";
@@ -19,6 +20,7 @@ export type UserLoginTwoFactorRouteDeps = {
 	tenants: TenantRepository;
 	challenges: UserLoginChallengeRepository;
 	twoFactors: UserTwoFactorAuthenticationRepository;
+	twoFactorAttempts: UserTwoFactorDisableAttemptRepository;
 	clock: Clock;
 	hashToken: (value: string) => Promise<string>;
 	newSessionToken: () => string;
@@ -59,6 +61,7 @@ export function createUserLoginTwoFactorRoutes(
 				sessions: deps.sessions,
 				challenges: deps.challenges,
 				twoFactors: deps.twoFactors,
+				attempts: deps.twoFactorAttempts,
 				clock: deps.clock,
 				hashToken: deps.hashToken,
 				newSessionToken: deps.newSessionToken,
@@ -67,7 +70,13 @@ export function createUserLoginTwoFactorRoutes(
 			},
 			{ challengeToken, code: String(body.code ?? "") },
 		);
-		if (!result.ok) return errorResponse(context, "invalidCredentials", 401);
+		if (!result.ok) {
+			if (result.reason === "twoFactorLocked")
+				return errorResponse(context, "twoFactorLocked", 429);
+			if (result.reason === "twoFactorExpired")
+				return errorResponse(context, "twoFactorExpired", 410);
+			return errorResponse(context, "invalidCredentials", 401);
+		}
 		await deps.users.recordLastLogin(result.userId, deps.clock.nowIso());
 		const secure =
 			new URL(context.req.url).protocol === "https:" ? " Secure;" : "";

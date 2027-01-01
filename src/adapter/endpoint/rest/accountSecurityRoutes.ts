@@ -226,6 +226,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 			tenants: deps.tenants,
 			challenges: deps.challenges,
 			twoFactors: deps.twoFactors,
+			twoFactorAttempts: deps.twoFactorDisableAttempts,
 			clock: deps.clock,
 			hashToken: deps.hashToken,
 			newSessionToken: deps.newSessionToken,

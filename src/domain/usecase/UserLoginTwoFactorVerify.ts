@@ -7,6 +7,12 @@ import type {
 import type { User } from "../entity/User";
 import type { UserLoginChallengeRepository } from "./adapter-interface/repository/UserLoginChallengeRepository";
 import type { UserTwoFactorAuthenticationRepository } from "./adapter-interface/repository/UserTwoFactorAuthenticationRepository";
+import type { UserTwoFactorDisableAttemptRepository } from "./adapter-interface/repository/UserTwoFactorDisableAttemptRepository";
+import {
+	UserTwoFactorDisableFailuresClear,
+	UserTwoFactorDisableFailureRecord,
+	UserTwoFactorDisableLocked,
+} from "./UserTwoFactorDisableLockout";
 import { verifySecondFactor } from "./secondFactor";
 
 const maxFailedAttempts = 5;
@@ -17,6 +23,8 @@ type Dependencies = {
 	sessions: SessionRepository;
 	challenges: UserLoginChallengeRepository;
 	twoFactors: UserTwoFactorAuthenticationRepository;
+	/** Counts wrong codes per user, so a new challenge does not reset the lock. */
+	attempts: UserTwoFactorDisableAttemptRepository;
 	clock: Clock;
 	hashToken: (value: string) => Promise<string>;
 	newSessionToken: () => string;
@@ -30,17 +38,21 @@ export async function UserLoginTwoFactorVerify(
 	input: { challengeToken: string; code: string },
 ) {
 	const invalid = { ok: false as const, reason: "invalidCredentials" as const };
+	const locked = { ok: false as const, reason: "twoFactorLocked" as const };
+	const expired = { ok: false as const, reason: "twoFactorExpired" as const };
+	const lockout = { attempts: deps.attempts, clock: deps.clock };
 	const challenge = await deps.challenges.findByTokenHash(
 		await deps.hashToken(input.challengeToken),
 	);
 	const nowIso = deps.clock.nowIso();
+	if (!challenge || challenge.usedAtIso !== null) return invalid;
+	if (await UserTwoFactorDisableLocked(lockout, challenge.userId))
+		return locked;
 	if (
-		!challenge ||
-		challenge.usedAtIso !== null ||
 		challenge.expiresAtIso <= nowIso ||
 		challenge.failedAttempts >= maxFailedAttempts
 	)
-		return invalid;
+		return expired;
 	const twoFactor = await deps.twoFactors.findByUserId(challenge.userId);
 	if (!twoFactor?.enabled) return invalid;
 	const failedAttempts = await deps.challenges.recordFailedAttempt(
@@ -55,7 +67,13 @@ export async function UserLoginTwoFactorVerify(
 		nowIso,
 		hashToken: deps.hashToken,
 	});
-	if (!verified.ok) return invalid;
+	if (!verified.ok) {
+		await UserTwoFactorDisableFailureRecord(lockout, challenge.userId);
+		return (await UserTwoFactorDisableLocked(lockout, challenge.userId))
+			? locked
+			: invalid;
+	}
+	await UserTwoFactorDisableFailuresClear(lockout, challenge.userId);
 	const user = await deps.users.findById(challenge.userId);
 	if (!user || user.tenantId !== challenge.tenantId) return invalid;
 	const tenant =
