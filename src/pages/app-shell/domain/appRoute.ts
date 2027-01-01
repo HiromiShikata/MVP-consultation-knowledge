@@ -12,6 +12,10 @@ import {
 
 export type TenantRoute =
 	| { screen: "settingsSso"; tenantSlug: string }
+	| { screen: "settingsBilling"; tenantSlug: string }
+	| { screen: "settingsDataExport"; tenantSlug: string }
+	| { screen: "settingsSecurity"; tenantSlug: string }
+	| { screen: "settingsUsage"; tenantSlug: string }
 	| { screen: "home"; tenantSlug: string }
 	| {
 			screen: "consultations";
@@ -81,6 +85,7 @@ export type AppRoute =
 	| { screen: "signUp"; step: SignUpStep }
 	| { screen: "termsDocument"; kind: TermsDocumentKind }
 	| { screen: "login" }
+	| { screen: "passwordReset" }
 	| { screen: "invitationAccept"; token: string }
 	| { screen: "account" }
 	| { screen: "adminTenants" }
@@ -203,6 +208,14 @@ function parseTenantRoute(
 	}
 	if (second === "sso" && segments.length === 2)
 		return { screen: "settingsSso", tenantSlug };
+	if (second === "billing" && segments.length === 2)
+		return { screen: "settingsBilling", tenantSlug };
+	if (second === "data-export" && segments.length === 2)
+		return { screen: "settingsDataExport", tenantSlug };
+	if (second === "security" && segments.length === 2)
+		return { screen: "settingsSecurity", tenantSlug };
+	if (second === "usage" && segments.length === 2)
+		return { screen: "settingsUsage", tenantSlug };
 	if (second === "audit-log" && segments.length === 2)
 		return {
 			screen: "settingsAuditLog",
@@ -226,6 +239,7 @@ export function parseAppRoute(pathname: string, search: string): AppRoute {
 	const adminDetail = pathname.match(/^\/admin\/tenants\/([^/]+)$/);
 	if (adminDetail)
 		return { screen: "adminTenantDetail", slug: decode(adminDetail[1]) };
+	if (pathname === "/password-reset") return { screen: "passwordReset" };
 	if (pathname === "/pricing") return { screen: "pricing" };
 	if (pathname === "/sign-up") return { screen: "signUp", step: "account" };
 	if (pathname === "/sign-up/verify-email")
@@ -245,4 +259,55 @@ export function parseAppRoute(pathname: string, search: string): AppRoute {
 		if (route) return route;
 	}
 	return { screen: "notFound" };
+}
+
+export type FeatureFlags = {
+	paidSignUpEnabled: boolean;
+	passwordResetEnabled: boolean;
+};
+
+export type RouteGate = "show" | "loading" | "notFound";
+
+export function isPaidOnlyRoute(route: AppRoute): boolean {
+	switch (route.screen) {
+		case "signUp":
+		case "pricing":
+		case "termsDocument":
+		case "settingsSso":
+		case "settingsBilling":
+		case "settingsDataExport":
+		case "settingsUsage":
+			return true;
+		default:
+			return false;
+	}
+}
+
+export function isPasswordResetOrPaidRoute(route: AppRoute): boolean {
+	return (
+		route.screen === "passwordReset" || route.screen === "settingsSecurity"
+	);
+}
+
+export function isContractExemptRoute(route: AppRoute): boolean {
+	return (
+		route.screen === "account" ||
+		route.screen === "settingsBilling" ||
+		route.screen === "settingsDataExport"
+	);
+}
+
+// The feature flags are read from AuthConfigProvider; null means not loaded yet.
+export function routeGateOf(
+	route: AppRoute,
+	flags: FeatureFlags | null,
+): RouteGate {
+	const paid = isPaidOnlyRoute(route);
+	const passwordOrPaid = isPasswordResetOrPaidRoute(route);
+	if (!paid && !passwordOrPaid) return "show";
+	if (flags === null) return "loading";
+	if (paid) return flags.paidSignUpEnabled ? "show" : "notFound";
+	return flags.paidSignUpEnabled || flags.passwordResetEnabled
+		? "show"
+		: "notFound";
 }

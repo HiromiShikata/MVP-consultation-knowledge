@@ -14,6 +14,7 @@ import { useBillingRead } from "./adapter/repository/useBillingRead";
 import { checkoutReturnOf } from "./domain/BillingCheckoutReturn";
 import { billingActionsOf } from "./domain/BillingView";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { notifySessionChanged } from "../app-shell/domain/sessionChanged";
 
 export default function SettingsBillingPage({
 	tenantSlug,
@@ -40,6 +41,7 @@ export default function SettingsBillingPage({
 		const url = new URL(window.location.href);
 		url.searchParams.delete("checkout");
 		window.history.replaceState(window.history.state, "", url);
+		notifySessionChanged();
 		setReturnCleared(true);
 	}, [checkoutReturn, confirmation, billing, returnCleared]);
 	if (confirmation === "polling" || confirmation === "timed-out")

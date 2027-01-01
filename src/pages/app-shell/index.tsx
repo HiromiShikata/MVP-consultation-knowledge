@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import AppShellPage from "./AppShellPage";
-import { parseAppRoute, type AppRoute } from "./domain/appRoute";
+import { parseAppRoute, routeGateOf, type AppRoute } from "./domain/appRoute";
 import InvitationAcceptPage from "../invitation-accept";
 import LoginPage from "../login";
+import PasswordResetPage from "../password-reset";
 import { PricingPage } from "../pricing";
 import { SignUpPage } from "../sign-up";
 import { TermsDocumentPage } from "../terms-document";
 import { productName } from "../../domain/productName";
 import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 
-function isPaidSignUpRoute(route: AppRoute): boolean {
+// Screens outside the signed-in shell that keep the plain "not found" text when flagged off.
+function isPlainNotFoundWhenFlagOff(route: AppRoute): boolean {
 	return (
 		route.screen === "pricing" ||
 		route.screen === "signUp" ||
@@ -34,14 +36,27 @@ export function AppRouter() {
 	if (route.screen === "login") return <LoginPage />;
 	if (route.screen === "invitationAccept")
 		return <InvitationAcceptPage token={route.token} />;
-	if (isPaidSignUpRoute(route)) {
-		if (config === null) return <p role="status">読み込み中</p>;
-		if (!config.paidSignUpEnabled) return <p>ページが見つかりません</p>;
-	}
-	if (route.screen === "pricing")
+	const flags =
+		config === null
+			? null
+			: {
+					paidSignUpEnabled: config.paidSignUpEnabled,
+					passwordResetEnabled: config.passwordResetEnabled === true,
+				};
+	const gate = routeGateOf(route, flags);
+	if (gate === "loading") return <p role="status">読み込み中</p>;
+	if (gate === "notFound" && isPlainNotFoundWhenFlagOff(route))
+		return <p>ページが見つかりません</p>;
+	const shownRoute: AppRoute =
+		gate === "notFound" ? { screen: "notFound" } : route;
+	if (shownRoute.screen === "passwordReset") return <PasswordResetPage />;
+	if (shownRoute.screen === "pricing")
 		return <PricingPage productName={productName} />;
-	if (route.screen === "signUp") return <SignUpPage step={route.step} />;
-	if (route.screen === "termsDocument")
-		return <TermsDocumentPage productName={productName} kind={route.kind} />;
-	return <AppShellPage route={route} />;
+	if (shownRoute.screen === "signUp")
+		return <SignUpPage step={shownRoute.step} />;
+	if (shownRoute.screen === "termsDocument")
+		return (
+			<TermsDocumentPage productName={productName} kind={shownRoute.kind} />
+		);
+	return <AppShellPage route={shownRoute} />;
 }

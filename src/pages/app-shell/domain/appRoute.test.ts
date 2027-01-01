@@ -156,7 +156,7 @@ describe("parseAppRoute", () => {
 		{ path: "/t/sample-kintai/meetings", route: { screen: "notFound" } },
 		{
 			path: "/t/sample-kintai/settings/billing",
-			route: { screen: "notFound" },
+			route: { screen: "settingsBilling", tenantSlug: "sample-kintai" },
 		},
 		{
 			path: "/t/sample-kintai/settings/organizations/o1",
