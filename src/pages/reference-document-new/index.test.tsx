@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../adapter/repository/http/apiRequest";
 
 const apiRequest = vi.fn();
 vi.mock("../../adapter/repository/http/apiRequest", async () => {
@@ -30,6 +31,9 @@ const pdfFile = (name: string) =>
 	new File([new Uint8Array([37, 80, 68, 70])], name, {
 		type: "application/pdf",
 	});
+
+const textFile = (name: string) =>
+	new File(["本文"], name, { type: "text/plain" });
 
 afterEach(() => {
 	apiRequest.mockReset();
@@ -119,5 +123,35 @@ describe("ReferenceDocumentNewPage", () => {
 		});
 		fireEvent.change(input, { target: { files: [pdfFile("blank.pdf")] } });
 		expect(await screen.findByRole("alert")).toHaveTextContent(message);
+	});
+
+	it("shows the daily limit reset message when registration reaches the AI limit", async () => {
+		apiRequest.mockImplementation((path: string) => {
+			if (path === "/reference-documents/manageable-organizations")
+				return Promise.resolve(manageable);
+			if (path === "/reference-documents")
+				return Promise.reject(new ApiError(503, "aiDailyLimit"));
+			return Promise.resolve({ items: [], total: 0 });
+		});
+		render(
+			<ReferenceDocumentNewPage
+				tenantSlug="sample-kintai"
+				permissions={["manageReferenceDocuments"]}
+			/>,
+		);
+		const input = await screen.findByLabelText(/ファイル/, {
+			selector: "input",
+		});
+		fireEvent.change(input, { target: { files: [textFile("guide.txt")] } });
+		await waitFor(() =>
+			expect(screen.getByLabelText("資料名")).toHaveValue("guide"),
+		);
+		fireEvent.change(screen.getByLabelText("見られる組織"), {
+			target: { value: "org-care" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "資料を登録" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"AI の本日の利用量の上限に達したため、資料を登録できませんでした。1 日の利用量は日本時間の毎日 9:00 にリセットされます。設定や利用状況によっては、その後も AI を利用できない場合があります",
+		);
 	});
 });
