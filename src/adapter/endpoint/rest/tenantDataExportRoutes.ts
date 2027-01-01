@@ -72,6 +72,21 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 		return { who };
 	};
 
+	const recordDownload = (
+		context: Context,
+		who: { tenantId: string; userId: string },
+		exportId: string,
+	) =>
+		recordAudit(
+			tenantAuditEntry(context, {
+				tenantId: who.tenantId,
+				userId: who.userId,
+				action: "dataExportDownload",
+				targetType: "export",
+				targetId: exportId,
+			}),
+		);
+
 	/** Returns the export when it belongs to the tenant and can still be downloaded. */
 	const downloadableExport = async (
 		tenantId: string,
@@ -142,6 +157,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			null,
 		);
 		if (object === null) return errorResponse(context, "notFound", 404);
+		await recordDownload(context, guarded.who, dataExport.id);
 		return new Response(object.body, {
 			headers: {
 				"content-type": object.contentType,
@@ -184,6 +200,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 		if (key === undefined) return errorResponse(context, "notFound", 404);
 		const object = await deps.objectStorage.get(key, null);
 		if (object === null) return errorResponse(context, "notFound", 404);
+		await recordDownload(context, guarded.who, dataExport.id);
 		return new Response(object.body, {
 			headers: {
 				"content-type": object.contentType,

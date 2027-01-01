@@ -46,6 +46,7 @@ export type AccountSecurityRouteDeps = {
 	secretKey: CryptoKey;
 	issuer: string;
 	newResetCode: () => string;
+	appBaseUrl: string;
 	newBackupCode: () => string;
 	newTotpSecret: () => Uint8Array;
 	requireAuth: ReturnType<typeof createAuth>["requireAuth"];
@@ -64,6 +65,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 		clock: deps.clock,
 		newResetCode: deps.newResetCode,
 		hashToken: deps.hashCode,
+		appBaseUrl: deps.appBaseUrl,
 	});
 	const twoFactorDependencies = () => ({
 		twoFactors: deps.twoFactors,
@@ -226,11 +228,13 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 			tenants: deps.tenants,
 			challenges: deps.challenges,
 			twoFactors: deps.twoFactors,
+			twoFactorAttempts: deps.twoFactorDisableAttempts,
 			clock: deps.clock,
 			hashToken: deps.hashToken,
 			newSessionToken: deps.newSessionToken,
 			secretKey: deps.secretKey,
 			isSuperAdmin: deps.isSuperAdmin,
+			tenantAudit: deps.tenantAudit,
 		}),
 	);
 

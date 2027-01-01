@@ -123,4 +123,21 @@ describe("PasswordResetForm", () => {
 			screen.queryByRole("button", { name: "パスワードを更新" }),
 		).not.toBeInTheDocument();
 	});
+
+	it("fills the email and code from the reset link so only the new password is typed", () => {
+		render(
+			<PasswordResetForm
+				errorMessage={null}
+				completed={false}
+				initialEmail="user@example.test"
+				initialCode="123456"
+				onRequestCode={vi.fn()}
+				onConfirm={vi.fn()}
+			/>,
+		);
+		expect(screen.getByLabelText("メールアドレス")).toHaveValue(
+			"user@example.test",
+		);
+		expect(screen.getByLabelText("確認コード")).toHaveValue("123456");
+	});
 });

@@ -83,10 +83,11 @@ const setup = (authorization: TenantDataExportAuthorization) => {
 		contentType: "video/webm",
 	});
 	const dataExports = new InMemoryTenantDataExportRepository();
+	const auditLogs = new InMemoryTenantAuditLogRepository();
 	const app = new Hono().route(
 		"/api",
 		createTenantDataExportRoutes({
-			auditLogs: new InMemoryTenantAuditLogRepository(),
+			auditLogs,
 			contracts: new InMemoryTenantContractRepository([
 				endedContract("tenant-a"),
 			]),
@@ -101,7 +102,7 @@ const setup = (authorization: TenantDataExportAuthorization) => {
 			authorize: async () => authorization,
 		}),
 	);
-	return { app, storage };
+	return { app, storage, auditLogs };
 };
 
 const allowed: TenantDataExportAuthorization = {
@@ -141,6 +142,21 @@ describe("tenant data export routes", () => {
 			"r-b.webm",
 		])
 			expect(text).not.toContain(leaked);
+	});
+
+	it("records each download of an export in the audit log", async () => {
+		const { app, auditLogs } = setup(allowed);
+		await app.request("/api/tenant/data-exports", { method: "POST" });
+		await app.request("/api/tenant/data-exports/export-1/download");
+		expect(
+			auditLogs.logs.filter((log) => log.action === "dataExportDownload"),
+		).toEqual([
+			expect.objectContaining({
+				action: "dataExportDownload",
+				targetType: "export",
+				targetId: "export-1",
+			}),
+		]);
 	});
 
 	it("downloads one listed file by index and refuses an index outside the manifest", async () => {

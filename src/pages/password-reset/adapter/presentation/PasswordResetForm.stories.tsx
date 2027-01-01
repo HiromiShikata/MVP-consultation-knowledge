@@ -24,6 +24,9 @@ const meta = {
 export default meta;
 export const Default = {};
 export const RequestSent = { args: { requestSent: true } };
+export const FromResetLink = {
+	args: { initialEmail: "user@example.test", initialCode: "123456" },
+};
 export const ResetCodeRejected = {
 	args: {
 		requestSent: true,

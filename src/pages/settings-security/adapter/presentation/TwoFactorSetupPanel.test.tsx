@@ -7,6 +7,7 @@ describe("TwoFactorSetupPanel", () => {
 		const onEnable = vi.fn();
 		render(
 			<TwoFactorSetupPanel
+				qrCodeDataUrl={null}
 				secret="ABCDEFGHIJKLMNOP"
 				errorMessage={null}
 				onEnable={onEnable}
@@ -24,6 +25,7 @@ describe("TwoFactorSetupPanel", () => {
 		const onEnable = vi.fn();
 		render(
 			<TwoFactorSetupPanel
+				qrCodeDataUrl={null}
 				secret={null}
 				errorMessage={null}
 				onEnable={onEnable}
@@ -42,6 +44,7 @@ describe("TwoFactorSetupPanel", () => {
 	it("shows the error message when enabling fails", () => {
 		render(
 			<TwoFactorSetupPanel
+				qrCodeDataUrl={null}
 				secret={null}
 				errorMessage="認証コードが正しくありません"
 				onEnable={vi.fn()}
@@ -50,5 +53,20 @@ describe("TwoFactorSetupPanel", () => {
 		expect(
 			screen.getByText("認証コードが正しくありません"),
 		).toBeInTheDocument();
+	});
+
+	it("shows the QR code next to the manual key", () => {
+		render(
+			<TwoFactorSetupPanel
+				qrCodeDataUrl="data:image/png;base64,AAAA"
+				secret="ABCDEFGHIJKLMNOP"
+				errorMessage={null}
+				onEnable={vi.fn()}
+			/>,
+		);
+		expect(
+			screen.getByRole("img", { name: "認証アプリで読み取る QR コード" }),
+		).toHaveAttribute("src", "data:image/png;base64,AAAA");
+		expect(screen.getByText("ABCDEFGHIJKLMNOP")).toBeInTheDocument();
 	});
 });

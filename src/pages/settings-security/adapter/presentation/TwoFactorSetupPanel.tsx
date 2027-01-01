@@ -10,12 +10,14 @@ import {
 import "../../../../components/ui/form-stack.css";
 
 export type TwoFactorSetupPanelProps = {
+	qrCodeDataUrl: string | null;
 	secret: string | null;
 	errorMessage: string | null;
 	onEnable: (code: string) => void;
 };
 
 export default function TwoFactorSetupPanel({
+	qrCodeDataUrl,
 	secret,
 	errorMessage,
 	onEnable,
@@ -25,6 +27,14 @@ export default function TwoFactorSetupPanel({
 	return (
 		<SectionCard title="認証アプリ（TOTP）">
 			<div className="form-stack">
+				{qrCodeDataUrl && (
+					<img
+						src={qrCodeDataUrl}
+						alt="認証アプリで読み取る QR コード"
+						width={192}
+						height={192}
+					/>
+				)}
 				{secret && (
 					<LabelValueList
 						items={[{ label: "鍵", value: <code>{secret}</code> }]}

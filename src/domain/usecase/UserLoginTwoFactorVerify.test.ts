@@ -8,6 +8,7 @@ import {
 	InMemoryUserLoginChallengeRepository,
 	InMemoryUserRepository,
 	InMemoryUserTwoFactorAuthenticationRepository,
+	InMemoryUserTwoFactorDisableAttemptRepository,
 } from "./testing/inMemoryRepositories";
 import { encryptSecret, importSecretKey } from "./secretCipher";
 import { base32Encode, totpCode, totpTimeStep } from "./totp";
@@ -71,6 +72,7 @@ const setup = async (
 		sessions,
 		newSessionToken: () => "session-token",
 		isSuperAdmin: async () => false,
+		attempts: new InMemoryUserTwoFactorDisableAttemptRepository(),
 		secretKey,
 	};
 	return {
@@ -187,7 +189,7 @@ describe("UserLoginTwoFactorVerify", () => {
 		).toEqual({ ok: false, reason: "invalidCredentials" });
 	});
 
-	it("invalidates the challenge after five wrong codes, even for the correct code", async () => {
+	it("locks the user after five wrong codes, even for the correct code", async () => {
 		const { createDeps, verifyDeps, challenges } = await setup();
 		await UserLoginChallengeCreate(createDeps, "u1", "t1");
 		for (let attempt = 1; attempt <= 5; attempt += 1)
@@ -205,7 +207,59 @@ describe("UserLoginTwoFactorVerify", () => {
 				challengeToken: "challenge-token",
 				code,
 			}),
-		).toEqual({ ok: false, reason: "invalidCredentials" });
+		).toEqual({ ok: false, reason: "twoFactorLocked" });
+	});
+
+	it("keeps the lock when the user starts a new challenge", async () => {
+		const { createDeps, verifyDeps } = await setup();
+		await UserLoginChallengeCreate(createDeps, "u1", "t1");
+		for (let attempt = 1; attempt <= 5; attempt += 1)
+			await UserLoginTwoFactorVerify(verifyDeps, {
+				challengeToken: "challenge-token",
+				code: "000000",
+			});
+		await UserLoginChallengeCreate(
+			{ ...createDeps, newLoginChallengeToken: () => "second-token" },
+			"u1",
+			"t1",
+		);
+		const code = await totpCode(
+			secretBytes,
+			totpTimeStep("2026-01-01T00:00:00.000Z"),
+		);
+		expect(
+			await UserLoginTwoFactorVerify(verifyDeps, {
+				challengeToken: "second-token",
+				code,
+			}),
+		).toEqual({ ok: false, reason: "twoFactorLocked" });
+	});
+
+	it("accepts a correct code again fifteen minutes after the lock started", async () => {
+		const { createDeps, verifyDeps } = await setup();
+		await UserLoginChallengeCreate(createDeps, "u1", "t1");
+		for (let attempt = 1; attempt <= 5; attempt += 1)
+			await UserLoginTwoFactorVerify(verifyDeps, {
+				challengeToken: "challenge-token",
+				code: "000000",
+			});
+		const later = "2026-01-01T00:15:00.000Z";
+		await UserLoginChallengeCreate(
+			{
+				...createDeps,
+				clock: new FixedClock(later),
+				newLoginChallengeToken: () => "later-token",
+			},
+			"u1",
+			"t1",
+		);
+		const code = await totpCode(secretBytes, totpTimeStep(later));
+		expect(
+			await UserLoginTwoFactorVerify(
+				{ ...verifyDeps, clock: new FixedClock(later) },
+				{ challengeToken: "later-token", code },
+			),
+		).toMatchObject({ ok: true });
 	});
 
 	it("rejects a challenge at its five minute expiry", async () => {
@@ -224,7 +278,7 @@ describe("UserLoginTwoFactorVerify", () => {
 				challengeToken: "challenge-token",
 				code,
 			}),
-		).toEqual({ ok: false, reason: "invalidCredentials" });
+		).toEqual({ ok: false, reason: "twoFactorExpired" });
 	});
 
 	it.each([

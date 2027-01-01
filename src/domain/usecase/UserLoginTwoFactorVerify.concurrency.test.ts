@@ -12,6 +12,7 @@ import {
 	InMemoryUserLoginChallengeRepository,
 	InMemoryUserRepository,
 	InMemoryUserTwoFactorAuthenticationRepository,
+	InMemoryUserTwoFactorDisableAttemptRepository,
 } from "./testing/inMemoryRepositories";
 import { base32Encode, totpCode, totpTimeStep } from "./totp";
 
@@ -81,6 +82,7 @@ const setup = async (factor: Partial<UserTwoFactorAuthentication> = {}) => {
 			},
 			newSessionToken: () => "session-token",
 			isSuperAdmin: async () => false,
+			attempts: new InMemoryUserTwoFactorDisableAttemptRepository(),
 			secretKey,
 		},
 	};
