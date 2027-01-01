@@ -34,10 +34,10 @@ export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
 ]);
 export const paidSignUpSwitchName = "PAID_SIGN_UP_ENABLED";
-export const requiredDeploySecretNames = (paidSignUpEnabled) => [
-	"SECRET_ENCRYPTION_KEY",
-	...(paidSignUpEnabled
+export const requiredDeploySecretNames = (paidSignUpEnabled) =>
+	paidSignUpEnabled
 		? [
+				"SECRET_ENCRYPTION_KEY",
 				"CODE_HASH_KEY",
 				"SES_ACCESS_KEY_ID",
 				"SES_SECRET_ACCESS_KEY",
@@ -48,8 +48,7 @@ export const requiredDeploySecretNames = (paidSignUpEnabled) => [
 					? [paidSignUpInvitedSecretName]
 					: []),
 			]
-		: []),
-];
+		: [];
 export function missingRequiredEnvironmentNames({
 	registeredNames,
 	paidSignUpEnabled,
@@ -62,7 +61,7 @@ export function missingRequiredEnvironmentNames({
 					? [paidSignUpInvitedSecretName]
 					: []),
 			]
-		: [...alwaysRequiredEnvironmentNames];
+		: [];
 	const registered = new Set(registeredNames);
 	return required.filter((name) => !registered.has(name));
 }

@@ -89,15 +89,6 @@ export type KnowledgeWorkerEnvironment = Partial<
 	readonly OBJECTS: R2BucketObjectLike;
 };
 
-const mailAndKeyNames = [
-	"SECRET_ENCRYPTION_KEY",
-	"SES_REGION",
-	"SES_ACCESS_KEY_ID",
-	"SES_SECRET_ACCESS_KEY",
-	"MAIL_FROM_ADDRESS",
-	"APP_BASE_URL",
-] as const satisfies readonly ExtraEnvironmentName[];
-
 const presentValueOf = (
 	env: KnowledgeWorkerEnvironment,
 	name: ExtraEnvironmentName,
@@ -200,36 +191,9 @@ export async function createKnowledgeExtraDeps(
 	env: KnowledgeWorkerEnvironment,
 	now: Date,
 ): Promise<KnowledgeExtraDeps | undefined> {
-	const db = env.DB as unknown as D1RepositoryDatabase;
 	const switchValue = presentValueOf(env, "PAID_SIGN_UP_ENABLED");
-	if (!paidSwitchIsOn(switchValue)) {
-		const mailAndKeyPresent = mailAndKeyNames.filter(
-			(name) => presentValueOf(env, name) !== undefined,
-		);
-		if (mailAndKeyPresent.length === 0) return undefined;
-		const missing = mailAndKeyNames.filter(
-			(name) => presentValueOf(env, name) === undefined,
-		);
-		if (missing.length > 0)
-			throw new Error(
-				`mail and key values are only partly set; these are missing: ${missing.join(", ")}`,
-			);
-		const secretKey = await importSecretEncryptionKey(
-			requiredValueOf(env, "SECRET_ENCRYPTION_KEY"),
-		);
-		return {
-			...coreDepsOf(env, db, secretKey),
-			accountSecurity: accountSecurityOf(
-				db,
-				sesMailSenderOf(env, now),
-				secretKey,
-				requiredValueOf(env, "APP_BASE_URL"),
-			),
-			hashCode: await createCodeHmacHasher(
-				requiredValueOf(env, "CODE_HASH_KEY"),
-			),
-		};
-	}
+	if (!paidSwitchIsOn(switchValue)) return undefined;
+	const db = env.DB as unknown as D1RepositoryDatabase;
 
 	const requiredNames: readonly ExtraEnvironmentName[] = [
 		...alwaysRequiredEnvironmentNames,
