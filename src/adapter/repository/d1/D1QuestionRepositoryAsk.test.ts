@@ -62,7 +62,12 @@ const scopeOf = (...organizationIds: string[]): OrganizationViewScope => ({
 
 const organizations = [
 	{ id: "sales", tenantId: "tenant", name: "Sales", parentId: null },
-	{ id: "sales-child", tenantId: "tenant", name: "Sales child", parentId: "sales" },
+	{
+		id: "sales-child",
+		tenantId: "tenant",
+		name: "Sales child",
+		parentId: "sales",
+	},
 ];
 
 async function evidenceIdsSentToAi(
@@ -87,7 +92,10 @@ async function evidenceIdsSentToAi(
 		evidence: createD1QuestionRepositories(createNodeSqliteDatabase(database))
 			.evidence,
 	};
-	await questionAsk(ports, caller, { questionId: "question-1", text: "経費は?" });
+	await questionAsk(ports, caller, {
+		questionId: "question-1",
+		text: "経費は?",
+	});
 	return evidenceIds;
 }
 

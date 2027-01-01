@@ -46,6 +46,7 @@ export const TENANT_OWNED_TABLES: TenantOwnedTable[] = [
 	{ table: "tenant_payments", ownerColumn: "tenant_id" },
 	{ table: "tenant_monthly_usages", ownerColumn: "tenant_id" },
 	{ table: "tenant_contracts", ownerColumn: "tenant_id" },
+	{ table: "evidence_vector_outbox", ownerColumn: "tenant_id" },
 ];
 
 const userLink = (table: string): TenantLinkedTable => ({
@@ -159,6 +160,8 @@ export const TENANT_GLOBAL_TABLES = [
 	"terms_document_versions",
 	"operator_error_kinds",
 	"operator_error_daily_counts",
+	"evidence_vector_backfill",
+	"ai_neuron_limit_notices",
 ] as const;
 
 /** Stored R2 object keys per table. Every key of a purged tenant is deleted from R2. */
@@ -174,6 +177,7 @@ export const TENANT_STORED_OBJECT_COLUMNS: TenantStoredObjectColumns[] = [
  */
 export const TENANT_OWNED_DELETION_ORDER = [
 	"ai_usage_records",
+	"evidence_vector_outbox",
 	"questions",
 	"consultations",
 	"privacy_notice_versions",

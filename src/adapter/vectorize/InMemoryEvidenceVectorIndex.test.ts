@@ -97,7 +97,13 @@ describe("InMemoryEvidenceVectorIndex failure injection", () => {
 	it("throws on each upsert or delete while failNextMutations is positive, then succeeds", async () => {
 		const index = new InMemoryEvidenceVectorIndex();
 		index.failNextMutations = 2;
-		const record = consultationRecord("p1", "tenant", [1, 0], "sales", "user-1");
+		const record = consultationRecord(
+			"p1",
+			"tenant",
+			[1, 0],
+			"sales",
+			"user-1",
+		);
 		await expect(index.upsert([record])).rejects.toThrow();
 		await expect(index.deleteByIds("tenant", ["p1"])).rejects.toThrow();
 		expect(index.failNextMutations).toBe(0);
@@ -109,7 +115,9 @@ describe("InMemoryEvidenceVectorIndex failure injection", () => {
 		const index = new InMemoryEvidenceVectorIndex();
 		index.failNextMutations = 1;
 		await expect(
-			index.upsert([consultationRecord("p1", "tenant", [1, 0], "sales", "user-1")]),
+			index.upsert([
+				consultationRecord("p1", "tenant", [1, 0], "sales", "user-1"),
+			]),
 		).rejects.toThrow();
 		expect(index.records.has("p1")).toBe(false);
 	});

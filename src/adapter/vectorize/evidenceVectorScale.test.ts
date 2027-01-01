@@ -9,7 +9,10 @@ import {
 	type OrganizationViewScope,
 } from "../../domain/consultation/consultationVisibility";
 import type { Organization } from "../../domain/entity/Organization";
-import type { EvidenceCandidate, QuestionCaller } from "../../domain/usecase/questionPorts";
+import type {
+	EvidenceCandidate,
+	QuestionCaller,
+} from "../../domain/usecase/questionPorts";
 import type { EvidenceVectorRecord } from "../../domain/usecase/evidenceVectorIndex";
 import { D1EvidenceCandidateSearch } from "../repository/d1/D1EvidenceCandidateSearch";
 import { D1QuestionRepository } from "../repository/d1/D1QuestionRepository";
@@ -40,7 +43,10 @@ function openDatabase(): DatabaseSync {
 // consultations c-0..c-N (each confirmed, assigned to user-(i % 20), in org-(i % 10)),
 // one recording and passagesPerConsultation passages with embeddings per consultation,
 // and one valid reference document per organization with one passage.
-function seed(database: DatabaseSync, size: { consultations: number; passagesPerConsultation: number }) {
+function seed(
+	database: DatabaseSync,
+	size: { consultations: number; passagesPerConsultation: number },
+) {
 	database.exec(
 		"INSERT INTO tenants (id, company_name, slug, created_at) VALUES ('tenant', 'Example', 'example', '2020-01-01')",
 	);
@@ -76,11 +82,25 @@ function seed(database: DatabaseSync, size: { consultations: number; passagesPer
 		const consultationId = `c-${c}`;
 		const organizationId = `org-${c % ORGANIZATION_COUNT}`;
 		const assignee = `user-${c % USER_COUNT}`;
-		consultationInsert.run(consultationId, organizationId, assignee, `Consultation ${c}`, assignee, assignee);
+		consultationInsert.run(
+			consultationId,
+			organizationId,
+			assignee,
+			`Consultation ${c}`,
+			assignee,
+			assignee,
+		);
 		recordingInsert.run(`rec-${c}`, consultationId);
 		for (let p = 0; p < size.passagesPerConsultation; p += 1) {
 			const passageId = `p-${c}-${p}`;
-			passageInsert.run(passageId, consultationId, `rec-${c}`, p + 1, `text ${passageId}`, `text ${passageId}`);
+			passageInsert.run(
+				passageId,
+				consultationId,
+				`rec-${c}`,
+				p + 1,
+				`text ${passageId}`,
+				`text ${passageId}`,
+			);
 			embeddingInsert.run(passageId, consultationId, vectorOf(c, p));
 		}
 	}
@@ -94,7 +114,12 @@ function seed(database: DatabaseSync, size: { consultations: number; passagesPer
 		"INSERT INTO reference_document_passage_embeddings (passage_id, model_id, vector_json) VALUES (?, 'model', ?)",
 	);
 	for (let index = 0; index < ORGANIZATION_COUNT; index += 1) {
-		documentInsert.run(`d-${index}`, `org-${index}`, `Document ${index}`, index % 2);
+		documentInsert.run(
+			`d-${index}`,
+			`org-${index}`,
+			`Document ${index}`,
+			index % 2,
+		);
 		referencePassageInsert.run(`r-${index}`, `d-${index}`);
 		referenceEmbeddingInsert.run(`r-${index}`, vectorOf(index, 0));
 	}
@@ -180,7 +205,9 @@ const caller: QuestionCaller = {
 function countingDatabase(database: DatabaseSync) {
 	const base = createNodeSqliteDatabase(database);
 	let rowsRead = 0;
-	const counted = (statement: D1RepositoryStatement): D1RepositoryStatement => ({
+	const counted = (
+		statement: D1RepositoryStatement,
+	): D1RepositoryStatement => ({
 		bind: (...values) => counted(statement.bind(...values)),
 		all: async <T = Record<string, unknown>>() => {
 			const result = await statement.all<T>();
@@ -204,33 +231,30 @@ function countingDatabase(database: DatabaseSync) {
 }
 
 describe("evidence vector search at production-like scale", () => {
-	it(
-		"keeps index queries within topK 100 and at most four queries, and reads no more D1 rows than 400",
-		async () => {
-			const database = openDatabase();
-			try {
-				seed(database, LARGE);
-				const index = new InMemoryEvidenceVectorIndex();
-				const records = recordsFromD1(database);
-				expect(records.length).toBe(
-					LARGE.consultations * LARGE.passagesPerConsultation + ORGANIZATION_COUNT,
-				);
-				await index.upsert(records);
-				const counted = countingDatabase(database);
-				const found = await new D1EvidenceCandidateSearch(
-					counted.database,
-					index,
-				).searchCandidates("tenant", caller, [1, 0, 0, 0]);
-				expect(found.length).toBeGreaterThan(0);
-				expect(index.queryCount).toBeLessThanOrEqual(4);
-				expect(index.maxTopKSeen).toBeLessThanOrEqual(100);
-				expect(counted.rowsRead()).toBeLessThanOrEqual(400);
-			} finally {
-				database.close();
-			}
-		},
-		120_000,
-	);
+	it("keeps index queries within topK 100 and at most four queries, and reads no more D1 rows than 400", async () => {
+		const database = openDatabase();
+		try {
+			seed(database, LARGE);
+			const index = new InMemoryEvidenceVectorIndex();
+			const records = recordsFromD1(database);
+			expect(records.length).toBe(
+				LARGE.consultations * LARGE.passagesPerConsultation +
+					ORGANIZATION_COUNT,
+			);
+			await index.upsert(records);
+			const counted = countingDatabase(database);
+			const found = await new D1EvidenceCandidateSearch(
+				counted.database,
+				index,
+			).searchCandidates("tenant", caller, [1, 0, 0, 0]);
+			expect(found.length).toBeGreaterThan(0);
+			expect(index.queryCount).toBeLessThanOrEqual(4);
+			expect(index.maxTopKSeen).toBeLessThanOrEqual(100);
+			expect(counted.rowsRead()).toBeLessThanOrEqual(400);
+		} finally {
+			database.close();
+		}
+	}, 120_000);
 
 	it("returns the same visible candidates as a brute force over every D1 row on a small seeded database", async () => {
 		const database = openDatabase();
@@ -249,7 +273,8 @@ describe("evidence vector search at production-like scale", () => {
 					: canViewReferenceDocument(
 							{
 								organizationId: candidate.organizationId,
-								sharedToChildOrganizations: candidate.sharedToChildOrganizations,
+								sharedToChildOrganizations:
+									candidate.sharedToChildOrganizations,
 							},
 							caller.documentScope ?? caller.askScope,
 							caller.organizations,
@@ -257,7 +282,10 @@ describe("evidence vector search at production-like scale", () => {
 			const everything = await new D1QuestionRepository(
 				createNodeSqliteDatabase(database),
 			).listCandidates("tenant");
-			const bruteForce = everything.filter(visibleOf).map((c) => c.passageId).sort();
+			const bruteForce = everything
+				.filter(visibleOf)
+				.map((c) => c.passageId)
+				.sort();
 			const index = new InMemoryEvidenceVectorIndex();
 			await index.upsert(recordsFromD1(database));
 			const searched = await new D1EvidenceCandidateSearch(
@@ -265,7 +293,10 @@ describe("evidence vector search at production-like scale", () => {
 				index,
 			).searchCandidates("tenant", caller, [1, 0, 0, 0]);
 			expect(
-				searched.filter(visibleOf).map((c) => c.passageId).sort(),
+				searched
+					.filter(visibleOf)
+					.map((c) => c.passageId)
+					.sort(),
 			).toEqual(bruteForce);
 			expect(bruteForce.length).toBeGreaterThan(0);
 		} finally {

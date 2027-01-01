@@ -231,7 +231,9 @@ describe("D1EvidenceVectorSync drain", () => {
 	it("keeps a failed write pending so that a later drain applies it", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'");
+			database.exec(
+				"UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'",
+			);
 			index.failNextMutations = 1;
 			const failed = await sync.drain(100);
 			expect(failed.failed).toBeGreaterThan(0);
@@ -248,8 +250,12 @@ describe("D1EvidenceVectorSync drain", () => {
 	it("applies at most the limit it is given in one drain", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'");
-			database.exec("UPDATE consultations SET status = 'awaitingReview', confirmed_at = NULL, confirmed_by_user_id = NULL WHERE id = 'c-confirmed'");
+			database.exec(
+				"UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'",
+			);
+			database.exec(
+				"UPDATE consultations SET status = 'awaitingReview', confirmed_at = NULL, confirmed_by_user_id = NULL WHERE id = 'c-confirmed'",
+			);
 			const limited = await sync.drain(1);
 			expect(limited.drained).toBeLessThanOrEqual(1);
 			await sync.runUntilCaughtUp(10);
@@ -280,7 +286,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("replaces the indexed values when a consultation embedding vector is updated", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultation_passage_embeddings SET vector_json = '[0,1]' WHERE passage_id = 'p-confirmed-1'");
+			database.exec(
+				"UPDATE consultation_passage_embeddings SET vector_json = '[0,1]' WHERE passage_id = 'p-confirmed-1'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("p-confirmed-1")?.values).toEqual([0, 1]);
 			expectIndexMatchesD1(database, index);
@@ -292,7 +300,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("replaces the indexed values when a reference document embedding vector is updated", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE reference_document_passage_embeddings SET vector_json = '[0,1]' WHERE passage_id = 'r-valid-1'");
+			database.exec(
+				"UPDATE reference_document_passage_embeddings SET vector_json = '[0,1]' WHERE passage_id = 'r-valid-1'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("r-valid-1")?.values).toEqual([0, 1]);
 			expectIndexMatchesD1(database, index);
@@ -304,7 +314,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("adds a consultation's passages when it is confirmed", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'");
+			database.exec(
+				"UPDATE consultations SET status = 'confirmed', confirmed_at = '2026-01-03', confirmed_by_user_id = 'reviewer' WHERE id = 'c-draft'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("p-draft-1")).toEqual(
 				expect.objectContaining({
@@ -325,7 +337,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("removes a consultation's passages when it is un-confirmed", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET status = 'awaitingReview', confirmed_at = NULL, confirmed_by_user_id = NULL WHERE id = 'c-confirmed'");
+			database.exec(
+				"UPDATE consultations SET status = 'awaitingReview', confirmed_at = NULL, confirmed_by_user_id = NULL WHERE id = 'c-confirmed'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.has("p-confirmed-1")).toBe(false);
 			expect(index.records.has("p-confirmed-2")).toBe(false);
@@ -372,7 +386,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("updates the indexed assignee when a consultation's assignee changes", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET assignee_user_id = 'reviewer' WHERE id = 'c-confirmed'");
+			database.exec(
+				"UPDATE consultations SET assignee_user_id = 'reviewer' WHERE id = 'c-confirmed'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("p-confirmed-1")?.metadata).toEqual({
 				kind: "consultationPassage",
@@ -388,7 +404,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("updates the indexed organization when a consultation's organization changes", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE consultations SET organization_id = 'sales-child' WHERE id = 'c-confirmed'");
+			database.exec(
+				"UPDATE consultations SET organization_id = 'sales-child' WHERE id = 'c-confirmed'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("p-confirmed-2")?.metadata).toEqual({
 				kind: "consultationPassage",
@@ -421,11 +439,15 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("removes a reference document's passages while it is not valid and restores them when it is valid again", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE reference_documents SET status = 'pendingUpdate' WHERE id = 'd-valid'");
+			database.exec(
+				"UPDATE reference_documents SET status = 'pendingUpdate' WHERE id = 'd-valid'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.has("r-valid-1")).toBe(false);
 			expectIndexMatchesD1(database, index);
-			database.exec("UPDATE reference_documents SET status = 'valid' WHERE id = 'd-valid'");
+			database.exec(
+				"UPDATE reference_documents SET status = 'valid' WHERE id = 'd-valid'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.has("r-valid-1")).toBe(true);
 			expectIndexMatchesD1(database, index);
@@ -437,7 +459,9 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 	it("updates the indexed organization when a reference document's organization changes", async () => {
 		const { database, index, sync } = await baseline();
 		try {
-			database.exec("UPDATE reference_documents SET organization_id = 'sales-child' WHERE id = 'd-valid'");
+			database.exec(
+				"UPDATE reference_documents SET organization_id = 'sales-child' WHERE id = 'd-valid'",
+			);
 			await sync.runUntilCaughtUp(10);
 			expect(index.records.get("r-valid-1")?.metadata).toEqual({
 				kind: "referenceDocumentPassage",

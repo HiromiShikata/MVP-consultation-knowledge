@@ -86,7 +86,12 @@ const seedSql = `
 
 const organizations: Organization[] = [
 	{ id: "sales", tenantId: "tenant", name: "Sales", parentId: null },
-	{ id: "sales-child", tenantId: "tenant", name: "Sales child", parentId: "sales" },
+	{
+		id: "sales-child",
+		tenantId: "tenant",
+		name: "Sales child",
+		parentId: "sales",
+	},
 ];
 
 const scopeOf = (...organizationIds: string[]): OrganizationViewScope => ({
@@ -166,7 +171,9 @@ async function fullIndex(
 function countingDatabase(database: DatabaseSync) {
 	const base = createNodeSqliteDatabase(database);
 	let rowsRead = 0;
-	const counted = (statement: D1RepositoryStatement): D1RepositoryStatement => ({
+	const counted = (
+		statement: D1RepositoryStatement,
+	): D1RepositoryStatement => ({
 		bind: (...values) => counted(statement.bind(...values)),
 		all: async <T = Record<string, unknown>>() => {
 			const result = await statement.all<T>();
@@ -237,7 +244,11 @@ describe("D1EvidenceCandidateSearch with an index", () => {
 				createNodeSqliteDatabase(database),
 				index,
 			);
-			const found = await search.searchCandidates("tenant", callerWith(), [1, 0]);
+			const found = await search.searchCandidates(
+				"tenant",
+				callerWith(),
+				[1, 0],
+			);
 			expect(idsOf(found)).toEqual(
 				["p-confirmed-1", "p-mine-1", "r-shared-1", "r-valid-1"].sort(),
 			);
@@ -379,11 +390,10 @@ describe("D1EvidenceCandidateSearch with an index", () => {
 			const base = await fullIndex(database);
 			const { index, returned } = recordingIndex(base);
 			const counted = countingDatabase(database);
-			await new D1EvidenceCandidateSearch(counted.database, index).searchCandidates(
-				"tenant",
-				callerWith(),
-				[1, 0],
-			);
+			await new D1EvidenceCandidateSearch(
+				counted.database,
+				index,
+			).searchCandidates("tenant", callerWith(), [1, 0]);
 			expect(returned.size).toBeGreaterThan(0);
 			expect(counted.rowsRead()).toBeLessThanOrEqual(returned.size);
 		} finally {
@@ -411,7 +421,8 @@ describe("D1EvidenceCandidateSearch with an index", () => {
 					: canViewReferenceDocument(
 							{
 								organizationId: candidate.organizationId,
-								sharedToChildOrganizations: candidate.sharedToChildOrganizations,
+								sharedToChildOrganizations:
+									candidate.sharedToChildOrganizations,
 							},
 							caller.documentScope ?? caller.askScope,
 							caller.organizations,

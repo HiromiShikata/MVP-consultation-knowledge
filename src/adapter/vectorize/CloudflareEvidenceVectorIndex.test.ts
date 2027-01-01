@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { CloudflareEvidenceVectorIndex } from "./CloudflareEvidenceVectorIndex";
 
-const fakeBinding = (overrides: {
-	query?: ReturnType<typeof vi.fn>;
-	upsert?: ReturnType<typeof vi.fn>;
-	deleteByIds?: ReturnType<typeof vi.fn>;
-} = {}) => ({
+const fakeBinding = (
+	overrides: {
+		query?: ReturnType<typeof vi.fn>;
+		upsert?: ReturnType<typeof vi.fn>;
+		deleteByIds?: ReturnType<typeof vi.fn>;
+	} = {},
+) => ({
 	upsert: overrides.upsert ?? vi.fn(async () => ({ count: 1 })),
 	deleteByIds: overrides.deleteByIds ?? vi.fn(async () => ({ count: 1 })),
 	query:
@@ -182,7 +184,10 @@ describe("CloudflareEvidenceVectorIndex deleteByIds", () => {
 			"passage-2",
 		]);
 		expect(binding.deleteByIds).toHaveBeenCalledTimes(1);
-		expect(binding.deleteByIds).toHaveBeenCalledWith(["passage-1", "passage-2"]);
+		expect(binding.deleteByIds).toHaveBeenCalledWith([
+			"passage-1",
+			"passage-2",
+		]);
 	});
 
 	it("propagates a rejected Vectorize delete so the caller can retry", async () => {

@@ -154,6 +154,16 @@ export type QuestionPorts = {
 	};
 	evidence: {
 		listCandidates(tenantId: string): Promise<EvidenceCandidate[]>;
+		/**
+		 * Candidates the caller may be shown, found for the question vector. The
+		 * result is a superset of the visible candidates; the caller applies the
+		 * exact visibility rule to it.
+		 */
+		searchCandidates(
+			tenantId: string,
+			caller: QuestionCaller,
+			queryVector: number[],
+		): Promise<EvidenceCandidate[]>;
 		findConsultationPassage(
 			tenantId: string,
 			passageId: string,

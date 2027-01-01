@@ -93,7 +93,10 @@ describe("evidenceVectorFilterGroups", () => {
 				if (typeof value === "object" && value !== null && "$in" in value)
 					expect(value.$in.length).toBeGreaterThan(0);
 		expect(groups).not.toContainEqual(
-			expect.objectContaining({ kind: "consultationPassage", organizationId: expect.anything() }),
+			expect.objectContaining({
+				kind: "consultationPassage",
+				organizationId: expect.anything(),
+			}),
 		);
 	});
 
@@ -118,14 +121,16 @@ describe("evidenceVectorFilterGroups", () => {
 	});
 
 	it("reaches shared documents of the scope organization and all of its ancestors", () => {
-		const groups = evidenceVectorFilterGroups(callerWith(scopeOf("sales-east")));
+		const groups = evidenceVectorFilterGroups(
+			callerWith(scopeOf("sales-east")),
+		);
 		const shared = groups.find(
 			(group) =>
 				group.kind === "referenceDocumentPassage" &&
 				group.sharedToChildOrganizations === true,
 		);
-		expect(shared).toBeDefined();
-		expect(sorted((shared?.organizationId as { $in: string[] }).$in)).toEqual(
+		if (shared === undefined) throw new Error("shared group is missing");
+		expect(sorted((shared.organizationId as { $in: string[] }).$in)).toEqual(
 			sorted(["root", "sales", "sales-east"]),
 		);
 	});
@@ -135,7 +140,8 @@ describe("evidenceVectorFilterGroups", () => {
 		for (const askScope of scopes)
 			for (const documentScope of scopes)
 				expect(
-					evidenceVectorFilterGroups(callerWith(askScope, documentScope)).length,
+					evidenceVectorFilterGroups(callerWith(askScope, documentScope))
+						.length,
 				).toBeLessThanOrEqual(4);
 	});
 
@@ -200,8 +206,7 @@ describe("evidenceVectorFilterGroups", () => {
 						: canViewReferenceDocument(
 								{
 									organizationId: record.organizationId,
-									sharedToChildOrganizations:
-										record.sharedToChildOrganizations,
+									sharedToChildOrganizations: record.sharedToChildOrganizations,
 								},
 								documentScope ?? askScope,
 								organizations,
