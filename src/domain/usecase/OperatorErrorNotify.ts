@@ -92,7 +92,7 @@ export async function OperatorErrorNotify(
 	if (isFirstOfKind)
 		await deps.mailSender.send({
 			to: deps.operatorEmail,
-			subject: `[facilitator] 想定外のエラー: ${errorName}`,
+			subject: `[相談ナレッジ] 想定外のエラー: ${errorName}`,
 			text: [
 				`発生日時（UTC）: ${input.occurredAtIso}`,
 				`メソッド: ${safeText(input.method)}`,
@@ -127,7 +127,7 @@ export async function OperatorErrorDailySummaryFlush(
 			if (past.length === 0) continue;
 			await deps.mailSender.send({
 				to: deps.operatorEmail,
-				subject: `[facilitator] 1日の集計: ${kind}`,
+				subject: `[相談ナレッジ] 1日の集計: ${kind}`,
 				text: past
 					.map(({ utcDate, count }) => `${utcDate}（UTC）: ${count} 件`)
 					.join("\n"),
@@ -155,7 +155,7 @@ export async function OperatorScheduledPartFailureNotify(
 		input.error instanceof Error ? input.error.name : "NonError";
 	await deps.mailSender.send({
 		to: deps.operatorEmail,
-		subject: `[facilitator] 定期処理が失敗: ${input.partName}`,
+		subject: `[相談ナレッジ] 定期処理が失敗: ${input.partName}`,
 		text: [
 			`処理: ${input.partName}`,
 			`エラーの種類: ${errorName}`,
