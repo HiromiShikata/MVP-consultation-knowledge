@@ -41,9 +41,11 @@ const outboundService = async (request) => {
 		request.method === "GET" || request.method === "HEAD"
 			? undefined
 			: await request.arrayBuffer();
+	const headers = new Headers(request.headers);
+	headers.delete("content-length");
 	return fetch(target, {
 		method: request.method,
-		headers: request.headers,
+		headers,
 		body,
 		redirect: "manual",
 	});
