@@ -232,6 +232,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 			newSessionToken: deps.newSessionToken,
 			secretKey: deps.secretKey,
 			isSuperAdmin: deps.isSuperAdmin,
+			tenantAudit: deps.tenantAudit,
 		}),
 	);
 

@@ -11,6 +11,10 @@ import type { UserTwoFactorDisableAttemptRepository } from "../../../domain/usec
 import { UserLoginTwoFactorVerify } from "../../../domain/usecase/UserLoginTwoFactorVerify";
 import { errorResponse, readJson } from "./auth";
 import { SESSION_COOKIE_NAME } from "./authRoutes";
+import {
+	tenantAuditEntry,
+	type TenantAuditRecorder,
+} from "./tenantAuditRecorder";
 
 export const LOGIN_CHALLENGE_COOKIE_NAME = "knowledge_login_challenge";
 
@@ -26,6 +30,7 @@ export type UserLoginTwoFactorRouteDeps = {
 	newSessionToken: () => string;
 	secretKey: CryptoKey | null;
 	isSuperAdmin: (user: { id: string; tenantId: string }) => Promise<boolean>;
+	tenantAudit?: TenantAuditRecorder;
 };
 
 function readChallengeToken(context: Context, bodyToken: unknown) {
@@ -67,6 +72,18 @@ export function createUserLoginTwoFactorRoutes(
 				newSessionToken: deps.newSessionToken,
 				secretKey,
 				isSuperAdmin: deps.isSuperAdmin,
+				onBackupCodeUsed: async (user) => {
+					if (!deps.tenantAudit) return;
+					await deps.tenantAudit(
+						tenantAuditEntry(context, {
+							tenantId: user.tenantId,
+							userId: user.id,
+							action: "backupCodeUse",
+							targetType: "twoFactor",
+							targetId: user.id,
+						}),
+					);
+				},
 			},
 			{ challengeToken, code: String(body.code ?? "") },
 		);

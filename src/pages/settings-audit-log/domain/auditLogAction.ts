@@ -36,6 +36,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 	paymentSucceeded: "支払いが成功",
 	paymentFailed: "支払いが失敗",
 	dataExportRequest: "データを書き出し",
+	dataExportDownload: "書き出したファイルをダウンロード",
 	identityProviderUpdate: "SSO の設定を更新",
 	twoFactorEnable: "二要素認証を設定",
 	twoFactorDisable: "二要素認証を解除",
