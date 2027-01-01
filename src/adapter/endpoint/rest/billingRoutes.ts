@@ -92,7 +92,7 @@ const billingSettingsUrl = (
 	tenantSlug: string,
 	checkout?: "success" | "cancel",
 ) =>
-	`${appBaseUrl}/${tenantSlug}/settings/billing${checkout ? `?checkout=${checkout}` : ""}`;
+	`${appBaseUrl}/t/${tenantSlug}/settings/billing${checkout ? `?checkout=${checkout}` : ""}`;
 
 const emptyContract = (tenantId: string): TenantContract => ({
 	tenantId,
