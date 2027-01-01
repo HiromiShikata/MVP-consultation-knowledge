@@ -105,3 +105,40 @@ describe("deployment environment contract", () => {
 		]);
 	});
 });
+
+describe("paid sign-up flag values match the worker", () => {
+	it.each(["false", "0", "", "no", false])(
+		"treats %j as disabled, so no secret or paid name is required",
+		(value) => {
+			expect(requiredDeploySecretNames(value as never)).toEqual([]);
+			expect(
+				missingRequiredEnvironmentNames({
+					registeredNames: [],
+					paidSignUpEnabled: value as never,
+				}),
+			).toEqual([]);
+		},
+	);
+	it.each(["true", "1", true])(
+		"treats %j as enabled, as the worker does",
+		(value) => {
+			expect(requiredDeploySecretNames(value as never)).toContain(
+				"STRIPE_SECRET_KEY",
+			);
+			expect(
+				missingRequiredEnvironmentNames({
+					registeredNames: [],
+					paidSignUpEnabled: value as never,
+				}),
+			).toContain("STRIPE_SECRET_KEY");
+		},
+	);
+	it("adds the invited secret only for invited", () => {
+		expect(requiredDeploySecretNames("invited" as never)).toContain(
+			"PAID_SIGN_UP_INVITED_EMAILS",
+		);
+		expect(requiredDeploySecretNames("true" as never)).not.toContain(
+			"PAID_SIGN_UP_INVITED_EMAILS",
+		);
+	});
+});
