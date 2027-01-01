@@ -37,6 +37,7 @@ import ReferenceDocumentsPage from "../reference-documents";
 import SettingsAuditLogPage from "../settings-audit-log";
 import SettingsOrganizationsPage from "../settings-organizations";
 import SettingsRoleDetailPage from "../settings-role-detail";
+import SettingsSsoPage from "../settings-sso";
 import SettingsRolesPage from "../settings-roles";
 import SettingsTenantPage from "../settings-tenant";
 import SettingsUserDetailPage from "../settings-user-detail";
@@ -84,6 +85,8 @@ export function shellNavigationKeyOf(
 		case "settingsRoleDetail":
 		case "settingsAuditLog":
 			return "settings";
+		case "settingsSso":
+			return "settings";
 		default:
 			return null;
 	}
@@ -109,6 +112,8 @@ export function settingsTabKeyOf(route: AppRoute): SettingsTabKey | null {
 			return "roles";
 		case "settingsAuditLog":
 			return "auditLog";
+		case "settingsSso":
+			return "sso";
 		case "account":
 			return "account";
 		default:
@@ -331,6 +336,12 @@ function RouteContent({
 					</Button>
 				</>
 			);
+		case "pricing":
+		case "signUp":
+		case "termsDocument":
+			return <p>ページが見つかりません</p>;
+		case "settingsSso":
+			return <SettingsSsoPage />;
 		case "login":
 		case "invitationAccept":
 			return <p>ページが見つかりません</p>;

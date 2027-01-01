@@ -2,7 +2,13 @@ import type { PermissionKey } from "../../../domain/entity/Permission";
 import type { SettingsTabItem } from "../../../components/ui/SettingsTabs";
 
 export type SettingsTabKey =
-	"general" | "organizations" | "users" | "roles" | "auditLog" | "account";
+	| "general"
+	| "organizations"
+	| "users"
+	| "roles"
+	| "auditLog"
+	| "sso"
+	| "account";
 
 const TABS: ReadonlyArray<{
 	key: SettingsTabKey;
@@ -39,6 +45,12 @@ const TABS: ReadonlyArray<{
 		label: "監査ログ",
 		href: (tenantSlug) => `/t/${tenantSlug}/settings/audit-log`,
 		required: ["manageTenantSettings"],
+	},
+	{
+		key: "sso",
+		label: "SSO",
+		href: (tenantSlug) => `/t/${tenantSlug}/settings/sso`,
+		required: ["manageIdentityProvider"],
 	},
 	{
 		key: "account",
