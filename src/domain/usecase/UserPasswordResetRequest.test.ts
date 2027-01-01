@@ -37,6 +37,7 @@ const setup = (users: User[]) => {
 			clock: new FixedClock("2026-01-01T00:00:00.000Z"),
 			newResetCode: () => "123456",
 			hashToken: async (value: string) => `hash:${value}`,
+			appBaseUrl: "https://knowledge.example.test",
 		},
 	};
 };
@@ -51,6 +52,9 @@ describe("UserPasswordResetRequest", () => {
 		expect(sent).toHaveLength(1);
 		expect(sent[0].to).toBe("aoyama.hanako@platform.example");
 		expect(sent[0].text).toContain("123456");
+		expect(sent[0].text).toContain(
+			"https://knowledge.example.test/password-reset#email=aoyama.hanako%40platform.example&code=123456",
+		);
 		expect(await passwordResets.findByUserId("u1")).toEqual({
 			userId: "u1",
 			codeHash: "hash:u1:123456",

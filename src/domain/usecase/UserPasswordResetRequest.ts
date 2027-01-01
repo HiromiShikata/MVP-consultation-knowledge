@@ -11,6 +11,7 @@ type Dependencies = {
 	clock: Clock;
 	newResetCode: () => string;
 	hashToken: (value: string) => Promise<string>;
+	appBaseUrl: string;
 };
 
 export async function UserPasswordResetRequest(
@@ -31,10 +32,11 @@ export async function UserPasswordResetRequest(
 		failedAttempts: 0,
 		usedAtIso: null,
 	});
+	const link = `${deps.appBaseUrl}/password-reset#${new URLSearchParams({ email: input.email, code }).toString()}`;
 	await deps.mailSender.send({
 		to: input.email,
 		subject: "パスワード再設定のコード",
-		text: `パスワード再設定のコードは ${code} です。10分以内に入力してください。`,
+		text: `次のリンクを開くと、パスワードを再設定できます。リンクは10分間有効です。\n${link}\n\nリンクを開けない場合は、再設定の画面で次のコードを入力してください。\nコード: ${code}`,
 	});
 	return { ok: true as const };
 }

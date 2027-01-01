@@ -17,6 +17,9 @@ export type PasswordResetFormProps = {
 	requestSent?: boolean;
 	errorMessage: string | null;
 	completed: boolean;
+	/** Filled from the reset link in the mail, so the user only types the new password. */
+	initialEmail?: string;
+	initialCode?: string;
 	onRequestCode: (email: string) => void;
 	onConfirm: (value: {
 		email: string;
@@ -35,11 +38,13 @@ export default function PasswordResetForm({
 	requestSent = false,
 	errorMessage,
 	completed,
+	initialEmail = "",
+	initialCode = "",
 	onRequestCode,
 	onConfirm,
 }: PasswordResetFormProps) {
-	const [email, setEmail] = useState("");
-	const [code, setCode] = useState("");
+	const [email, setEmail] = useState(initialEmail);
+	const [code, setCode] = useState(initialCode);
 	const [newPassword, setNewPassword] = useState("");
 	const [confirmation, setConfirmation] = useState("");
 	const [validationError, setValidationError] =
