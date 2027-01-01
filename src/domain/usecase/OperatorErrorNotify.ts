@@ -21,9 +21,9 @@ const providerSecretPattern =
 
 const safeText = (value: string) =>
 	value
+		.replace(bearerPattern, "Bearer [REDACTED]")
 		.replace(sensitiveValuePattern, "$1[REDACTED]")
 		.replace(authorizationPattern, "$1[REDACTED]")
-		.replace(bearerPattern, "Bearer [REDACTED]")
 		.replace(providerSecretPattern, "[REDACTED]")
 		.replace(emailPattern, "[REDACTED]")
 		.replace(urlQueryPattern, "$1=[REDACTED]");
