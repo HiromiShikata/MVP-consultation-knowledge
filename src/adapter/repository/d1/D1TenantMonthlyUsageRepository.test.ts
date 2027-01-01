@@ -173,4 +173,68 @@ describe("D1TenantMonthlyUsageRepository", () => {
 			).outcome,
 		).toBe("added");
 	});
+
+	test("subtractWithFloor gives back usage and never goes below zero", async () => {
+		await state.repository.addWithinLimit({
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingSecondsDelta: 0,
+			questionCountDelta: 1,
+			limit: LIMIT,
+		});
+		await state.repository.subtractWithFloor({
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingSecondsDelta: 0,
+			questionCountDelta: 1,
+		});
+		await state.repository.subtractWithFloor({
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingSecondsDelta: 0,
+			questionCountDelta: 1,
+		});
+		expect(
+			await state.repository.findByTenantAndMonth("tenant", MONTH),
+		).toEqual({
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingSeconds: 0,
+			questionCount: 0,
+		});
+	});
+
+	test("addRecordingSecondsOnce counts a recording only once", async () => {
+		state.database.exec("PRAGMA foreign_keys = OFF");
+		state.database.exec(
+			"INSERT INTO consultation_recordings (id, consultation_id, source, status, started_at, last_received_at, duration_ms) VALUES ('recording-1', 'consultation-1', 'upload', 'saved', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 42000)",
+		);
+		const increment = {
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingId: "recording-1",
+			recordingSeconds: 42,
+			countedAtIso: "2026-01-02T01:00:00.000Z",
+		};
+		await state.repository.addRecordingSecondsOnce(increment);
+		await state.repository.addRecordingSecondsOnce({
+			...increment,
+			countedAtIso: "2026-01-02T02:00:00.000Z",
+		});
+		expect(
+			await state.repository.findByTenantAndMonth("tenant", MONTH),
+		).toEqual({
+			tenantId: "tenant",
+			utcMonth: MONTH,
+			recordingSeconds: 42,
+			questionCount: 0,
+		});
+		expect(
+			state.database
+				.prepare(
+					"SELECT usage_counted_at FROM consultation_recordings WHERE id = 'recording-1'",
+				)
+				.get(),
+		).toEqual({ usage_counted_at: "2026-01-02T01:00:00.000Z" });
+	});
 });

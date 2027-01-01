@@ -11,9 +11,11 @@ import type {
 import {
 	addTenantQuestionCount,
 	addTenantRecordingSeconds,
+	addTenantRecordingSecondsOnce,
 	checkTenantAudioChunkAdmission,
 	checkTenantRecordingAdmission,
 	nextUtcMonthResetIso,
+	refundTenantQuestionCount,
 	type TenantMonthlyUsageGate,
 } from "./tenantMonthlyUsageLimit";
 
@@ -23,6 +25,49 @@ const RESET = "2027-02-01T00:00:00.000Z";
 
 class InMemoryUsages implements TenantMonthlyUsageRepository {
 	readonly rows = new Map<string, TenantMonthlyUsage>();
+	readonly countedRecordingIds = new Set<string>();
+	async subtractWithFloor(subtraction: {
+		tenantId: string;
+		utcMonth: UtcMonth;
+		recordingSecondsDelta: number;
+		questionCountDelta: number;
+	}) {
+		const key = this.key(subtraction.tenantId, subtraction.utcMonth);
+		const current = this.rows.get(key);
+		if (!current) return;
+		this.rows.set(key, {
+			...current,
+			recordingSeconds: Math.max(
+				0,
+				current.recordingSeconds - subtraction.recordingSecondsDelta,
+			),
+			questionCount: Math.max(
+				0,
+				current.questionCount - subtraction.questionCountDelta,
+			),
+		});
+	}
+	async addRecordingSecondsOnce(increment: {
+		tenantId: string;
+		utcMonth: UtcMonth;
+		recordingId: string;
+		recordingSeconds: number;
+		countedAtIso: string;
+	}) {
+		if (this.countedRecordingIds.has(increment.recordingId)) return;
+		this.countedRecordingIds.add(increment.recordingId);
+		const key = this.key(increment.tenantId, increment.utcMonth);
+		const current = this.rows.get(key) ?? {
+			tenantId: increment.tenantId,
+			utcMonth: increment.utcMonth,
+			recordingSeconds: 0,
+			questionCount: 0,
+		};
+		this.rows.set(key, {
+			...current,
+			recordingSeconds: current.recordingSeconds + increment.recordingSeconds,
+		});
+	}
 	private key(tenantId: string, utcMonth: UtcMonth) {
 		return `${tenantId}|${utcMonth}`;
 	}
@@ -243,5 +288,62 @@ describe("addTenantQuestionCount", () => {
 		expect(usages.rows.get("t1|2027-01")?.questionCount).toBe(
 			LIMIT.questionCount,
 		);
+	});
+});
+
+describe("addTenantRecordingSecondsOnce", () => {
+	it("counts a recording once even when it is completed again", async () => {
+		const usages = new InMemoryUsages();
+		const gate = gateWith(usages);
+		await addTenantRecordingSecondsOnce(gate, {
+			tenantId: "tenant-1",
+			nowIso: NOW,
+			recordingId: "recording-1",
+			recordingSeconds: 120,
+		});
+		await addTenantRecordingSecondsOnce(gate, {
+			tenantId: "tenant-1",
+			nowIso: NOW,
+			recordingId: "recording-1",
+			recordingSeconds: 120,
+		});
+		expect(usages.rows.get("tenant-1|2027-01")?.recordingSeconds).toBe(120);
+	});
+
+	it("does not count when the limit is null or the tenant has no contract", async () => {
+		const usages = new InMemoryUsages();
+		await addTenantRecordingSecondsOnce(gateWith(usages, { limit: null }), {
+			tenantId: "tenant-1",
+			nowIso: NOW,
+			recordingId: "recording-1",
+			recordingSeconds: 120,
+		});
+		await addTenantRecordingSecondsOnce(
+			gateWith(usages, { hasContract: async () => false }),
+			{
+				tenantId: "tenant-1",
+				nowIso: NOW,
+				recordingId: "recording-2",
+				recordingSeconds: 120,
+			},
+		);
+		expect(usages.rows.size).toBe(0);
+	});
+});
+
+describe("refundTenantQuestionCount", () => {
+	it("gives back one question and never goes below zero", async () => {
+		const usages = new InMemoryUsages();
+		const gate = gateWith(usages);
+		await addTenantQuestionCount(gate, { tenantId: "tenant-1", nowIso: NOW });
+		await refundTenantQuestionCount(gate, {
+			tenantId: "tenant-1",
+			nowIso: NOW,
+		});
+		await refundTenantQuestionCount(gate, {
+			tenantId: "tenant-1",
+			nowIso: NOW,
+		});
+		expect(usages.rows.get("tenant-1|2027-01")?.questionCount).toBe(0);
 	});
 });

@@ -32,6 +32,7 @@ import type {
 	ConsultationRecordingPorts,
 } from "../../../domain/usecase/consultationRecordingPorts";
 import {
+	addTenantRecordingSecondsOnce,
 	checkTenantAudioChunkAdmission,
 	checkTenantRecordingAdmission,
 	type TenantMonthlyUsageCheck,
@@ -361,7 +362,14 @@ export function createConsultationRecordingRoutes(
 					endedAtIso: isIsoTime(body.endedAt) ? body.endedAt : null,
 				},
 			);
-			if (result.status === "transcribing")
+			if (result.status === "transcribing") {
+				if (deps.tenantUsage)
+					await addTenantRecordingSecondsOnce(deps.tenantUsage, {
+						tenantId: guarded.current.tenant.id,
+						nowIso: deps.clock.nowIso(),
+						recordingId,
+						recordingSeconds: Math.ceil(result.durationMs / 1000),
+					});
 				return context.json(
 					{
 						status: result.status,
@@ -370,6 +378,7 @@ export function createConsultationRecordingRoutes(
 					},
 					200,
 				);
+			}
 			if (result.status === "sequenceGap")
 				return context.json(
 					{

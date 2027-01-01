@@ -6,8 +6,10 @@ import type {
 import type {
 	TenantMonthlyUsageAddResult,
 	TenantMonthlyUsageRepository,
+	TenantMonthlyUsageSubtraction,
+	TenantRecordingSecondsOnceIncrement,
 } from "../../../domain/usecase/adapter-interface/repository/TenantMonthlyUsageRepository";
-import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
+import type { D1BatchDatabase } from "./D1ConsultationReviewRepository";
 
 type Row = {
 	tenant_id: string;
@@ -32,10 +34,22 @@ WHERE tenant_monthly_usages.recording_seconds + excluded.recording_seconds <= ?
 	AND tenant_monthly_usages.question_count + excluded.question_count <= ?
 RETURNING tenant_id, utc_month, recording_seconds, question_count`;
 
+const SUBTRACT_WITH_FLOOR_SQL = `UPDATE tenant_monthly_usages SET
+	recording_seconds = MAX(0, recording_seconds - ?),
+	question_count = MAX(0, question_count - ?)
+WHERE tenant_id = ? AND utc_month = ?`;
+
+const ADD_RECORDING_SECONDS_ONCE_SQL = `INSERT INTO tenant_monthly_usages (tenant_id, utc_month, recording_seconds, question_count)
+SELECT ?, ?, ?, 0 WHERE EXISTS (SELECT 1 FROM consultation_recordings WHERE id = ? AND usage_counted_at IS NULL)
+ON CONFLICT (tenant_id, utc_month) DO UPDATE SET
+	recording_seconds = tenant_monthly_usages.recording_seconds + excluded.recording_seconds`;
+
+const MARK_RECORDING_COUNTED_SQL = `UPDATE consultation_recordings SET usage_counted_at = ? WHERE id = ? AND usage_counted_at IS NULL`;
+
 export class D1TenantMonthlyUsageRepository
 	implements TenantMonthlyUsageRepository
 {
-	constructor(private readonly db: D1RepositoryDatabase) {}
+	constructor(private readonly db: D1BatchDatabase) {}
 
 	async findByTenantAndMonth(
 		tenantId: string,
@@ -75,5 +89,37 @@ export class D1TenantMonthlyUsageRepository
 		return row
 			? { outcome: "added", usage: toUsage(row) }
 			: { outcome: "limitExceeded" };
+	}
+
+	async subtractWithFloor(
+		subtraction: TenantMonthlyUsageSubtraction,
+	): Promise<void> {
+		await this.db
+			.prepare(SUBTRACT_WITH_FLOOR_SQL)
+			.bind(
+				subtraction.recordingSecondsDelta,
+				subtraction.questionCountDelta,
+				subtraction.tenantId,
+				subtraction.utcMonth,
+			)
+			.run();
+	}
+
+	async addRecordingSecondsOnce(
+		increment: TenantRecordingSecondsOnceIncrement,
+	): Promise<void> {
+		await this.db.batch([
+			this.db
+				.prepare(ADD_RECORDING_SECONDS_ONCE_SQL)
+				.bind(
+					increment.tenantId,
+					increment.utcMonth,
+					increment.recordingSeconds,
+					increment.recordingId,
+				),
+			this.db
+				.prepare(MARK_RECORDING_COUNTED_SQL)
+				.bind(increment.countedAtIso, increment.recordingId),
+		]);
 	}
 }

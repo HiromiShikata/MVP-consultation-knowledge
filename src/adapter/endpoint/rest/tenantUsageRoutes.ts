@@ -21,6 +21,8 @@ export function createTenantUsageRoutes(deps: TenantUsageRouteDeps) {
 			return errorResponse(context, "notFound", 404);
 		const current = await auth.authenticate(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
+		if (!(await gate.hasContract(current.tenant.id)))
+			return errorResponse(context, "notFound", 404);
 		const nowIso = deps.clock.nowIso();
 		const utcMonth = toUtcMonth(new Date(nowIso));
 		const usage = await gate.usages.findByTenantAndMonth(
