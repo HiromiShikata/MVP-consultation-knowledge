@@ -50,8 +50,8 @@ test("the owner reaches the paid settings screens from the menu, by URL, and aft
 		await expect(
 			settingsTabs(page).getByRole("link", { name: tab.label, exact: true }),
 		).toHaveAttribute("aria-current", "page");
+		await capture(page, `settings-${tab.path}`);
 	}
-	await capture(page, "settings-security-by-url");
 });
 
 test("a member without contract permission does not see the billing or export tabs and gets 403 from the billing API", async ({
