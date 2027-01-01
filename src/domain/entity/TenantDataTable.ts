@@ -157,6 +157,8 @@ export const TENANT_GLOBAL_TABLES = [
 	"ai_neuron_budget_migration",
 	"ai_neuron_reservations",
 	"terms_document_versions",
+	"operator_error_kinds",
+	"operator_error_daily_counts",
 ] as const;
 
 /** Stored R2 object keys per table. Every key of a purged tenant is deleted from R2. */
@@ -195,3 +197,37 @@ export const TENANT_OWNED_DELETION_ORDER = [
 	"tenant_contracts",
 	"tenants",
 ] as const;
+
+export type TenantExportedTable = {
+	table: string;
+	/** Columns that are secrets or derived values and never leave the tenant in an export. */
+	exportExcludedColumns: string[];
+};
+
+/** Tables whose rows a tenant can export as JSON. Files are listed by key through TENANT_STORED_OBJECT_COLUMNS. */
+export const TENANT_EXPORTED_TABLES: TenantExportedTable[] = [
+	{ table: "organizations", exportExcludedColumns: [] },
+	{ table: "users", exportExcludedColumns: ["password_hash"] },
+	{ table: "user_organizations", exportExcludedColumns: [] },
+	{ table: "roles", exportExcludedColumns: [] },
+	{ table: "user_role_grants", exportExcludedColumns: [] },
+	{ table: "tenant_audit_logs", exportExcludedColumns: [] },
+	{ table: "consultations", exportExcludedColumns: [] },
+	{ table: "consultation_participants", exportExcludedColumns: [] },
+	{ table: "consultation_recordings", exportExcludedColumns: [] },
+	{ table: "consultation_recording_chunks", exportExcludedColumns: [] },
+	{ table: "consultation_screen_captures", exportExcludedColumns: [] },
+	{ table: "consultation_passages", exportExcludedColumns: [] },
+	{ table: "consultation_summaries", exportExcludedColumns: [] },
+	{ table: "consultation_consents", exportExcludedColumns: [] },
+	{ table: "consultation_reference_documents", exportExcludedColumns: [] },
+	{ table: "questions", exportExcludedColumns: [] },
+	{ table: "question_answers", exportExcludedColumns: [] },
+	{ table: "question_answer_consultation_passages", exportExcludedColumns: [] },
+	{ table: "question_answer_reference_passages", exportExcludedColumns: [] },
+	{ table: "reference_documents", exportExcludedColumns: [] },
+	{ table: "reference_document_passages", exportExcludedColumns: [] },
+];
+
+export const exportedTenantTables = (): TenantExportedTable[] =>
+	TENANT_EXPORTED_TABLES;
