@@ -1,11 +1,15 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { productName } from "../../domain/productName";
 import AppShellLayout from "./adapter/presentation/AppShellLayout";
 import {
 	useSessionRead,
 	type Session,
 } from "./adapter/repository/useSessionRead";
-import type { AppRoute } from "./domain/appRoute";
+import { isContractExemptRoute, type AppRoute } from "./domain/appRoute";
+import { CONTRACT_NOT_ACTIVE_EVENT } from "./domain/contractNotActive";
+import { SESSION_CHANGED_EVENT } from "./domain/sessionChanged";
+import ContractNotActiveNotice from "./adapter/presentation/ContractNotActiveNotice";
+import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 import {
 	shellNavigationItems,
 	type ShellNavigationKey,
@@ -35,6 +39,10 @@ import ReferenceDocumentDetailPage from "../reference-document-detail";
 import ReferenceDocumentNewPage from "../reference-document-new";
 import ReferenceDocumentsPage from "../reference-documents";
 import SettingsAuditLogPage from "../settings-audit-log";
+import SettingsBillingPage from "../settings-billing";
+import SettingsDataExportPage from "../settings-data-export";
+import SettingsSecurityPage from "../settings-security";
+import SettingsUsagePage from "../settings-usage";
 import SettingsOrganizationsPage from "../settings-organizations";
 import SettingsRoleDetailPage from "../settings-role-detail";
 import SettingsSsoPage from "../settings-sso";
@@ -86,6 +94,10 @@ export function shellNavigationKeyOf(
 		case "settingsAuditLog":
 			return "settings";
 		case "settingsSso":
+		case "settingsBilling":
+		case "settingsDataExport":
+		case "settingsSecurity":
+		case "settingsUsage":
 			return "settings";
 		default:
 			return null;
@@ -114,6 +126,14 @@ export function settingsTabKeyOf(route: AppRoute): SettingsTabKey | null {
 			return "auditLog";
 		case "settingsSso":
 			return "sso";
+		case "settingsBilling":
+			return "billing";
+		case "settingsDataExport":
+			return "dataExport";
+		case "settingsSecurity":
+			return "security";
+		case "settingsUsage":
+			return "usage";
 		case "account":
 			return "account";
 		default:
@@ -127,6 +147,22 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 	useEffect(() => {
 		if (anonymous) location.href = "/login";
 	}, [anonymous]);
+	const config = useAuthConfig();
+	const flags = {
+		paidSignUpEnabled: config?.paidSignUpEnabled === true,
+		passwordResetEnabled: config?.passwordResetEnabled === true,
+	};
+	const [contractStopped, setContractStopped] = useState(false);
+	useEffect(() => {
+		const stop = () => setContractStopped(true);
+		const resume = () => setContractStopped(false);
+		window.addEventListener(CONTRACT_NOT_ACTIVE_EVENT, stop);
+		window.addEventListener(SESSION_CHANGED_EVENT, resume);
+		return () => {
+			window.removeEventListener(CONTRACT_NOT_ACTIVE_EVENT, stop);
+			window.removeEventListener(SESSION_CHANGED_EVENT, resume);
+		};
+	}, []);
 	if (state.status === "loading") return <p>読み込み中</p>;
 	if (state.status === "anonymous") return null;
 	const session = state.session;
@@ -140,6 +176,7 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 				tenantSlug: session.tenantSlug,
 				permissions: session.permissions,
 				isSuperAdmin: session.isSuperAdmin,
+				flags,
 			})}
 			currentKey={shellNavigationKeyOf(route)}
 			onLogout={async () => {
@@ -151,12 +188,18 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 					items={settingsTabItems({
 						tenantSlug: session.tenantSlug,
 						permissions: session.permissions,
+						flags,
 						current: settingsKey,
 					})}
 				/>
 			)}
-			{settingsKey === null ||
-			settingsTabAllowed(settingsKey, session.permissions) ? (
+			{contractStopped && !isContractExemptRoute(route) ? (
+				<ContractNotActiveNotice
+					canManageContract={session.permissions.includes("manageContract")}
+					billingHref={`/t/${session.tenantSlug}/settings/billing`}
+				/>
+			) : settingsKey === null ||
+				settingsTabAllowed(settingsKey, session.permissions) ? (
 				<RouteContent route={route} session={session} />
 			) : (
 				<Alert>この画面を見る権限がありません</Alert>
@@ -342,7 +385,16 @@ function RouteContent({
 			return <p>ページが見つかりません</p>;
 		case "settingsSso":
 			return <SettingsSsoPage />;
+		case "settingsBilling":
+			return <SettingsBillingPage tenantSlug={tenantSlug} />;
+		case "settingsDataExport":
+			return <SettingsDataExportPage />;
+		case "settingsSecurity":
+			return <SettingsSecurityPage />;
+		case "settingsUsage":
+			return <SettingsUsagePage />;
 		case "login":
+		case "passwordReset":
 		case "invitationAccept":
 			return <p>ページが見つかりません</p>;
 	}
