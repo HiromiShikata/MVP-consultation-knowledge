@@ -2,7 +2,7 @@ import { act, configure, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PermissionKey } from "../../domain/entity/Permission";
 import AppShellPage from "./AppShellPage";
-import { CONTRACT_NOT_ACTIVE_EVENT } from "./domain/contractNotActive";
+import { CONTRACT_NOT_ACTIVE_EVENT } from "../../adapter/repository/http/contractNotActive";
 import { SESSION_CHANGED_EVENT } from "./domain/sessionChanged";
 
 configure({ asyncUtilTimeout: 10000 });

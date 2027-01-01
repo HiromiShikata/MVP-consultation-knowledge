@@ -44,3 +44,17 @@ describe("apiFailureMessage monthly usage limit", () => {
 		expect(apiFailureMessage(failure)).toBe(expected);
 	});
 });
+
+describe("apiFailureMessage checkout in progress", () => {
+	it("tells the user that the payment procedure is being prepared", () => {
+		expect(
+			apiFailureMessage(
+				new ApiError(409, "checkoutInProgress", {
+					error: { code: "checkoutInProgress" },
+				}),
+			),
+		).toBe(
+			"お支払いの手続きを準備中です。しばらくしてから、もう一度お試しください",
+		);
+	});
+});

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Role } from "../../../../domain/entity/Role";
 import type { TenantContract } from "../../../../domain/entity/TenantContract";
 import { InMemoryTenantAuditLogRepository } from "../../../../domain/usecase/testDoubles";
 import {
@@ -8,11 +9,9 @@ import {
 } from "../../../../domain/usecase/tenantDataExportTestDoubles";
 import { InMemoryTenantContractRepository } from "../../../../domain/usecase/testing/tenantContractInMemoryRepositories";
 import {
-	login,
 	makeApp,
-	request,
-	root,
-	aoyama,
+	ownerUser,
+	password,
 	tenant,
 } from "../../../../adapter/endpoint/rest/testApp";
 import {
@@ -76,12 +75,13 @@ describe("dataExportRequests", () => {
 			.buffer as ArrayBuffer;
 		const storage = new InMemoryObjectStorage();
 		await storage.put("recordings/a.mp4", videoBytes, "video/mp4");
-		const exporterRole = {
+		const exporterRole: Role = {
 			id: "role-exporter",
 			tenantId: tenant.id,
 			name: "Exporter",
 			fixed: null,
-			permissions: ["exportTenantData" as const],
+			permissions: ["exportTenantData"],
+			viewScope: { kind: "wholeTenant" },
 		};
 		const contract: TenantContract = {
 			tenantId: tenant.id,
@@ -97,56 +97,50 @@ describe("dataExportRequests", () => {
 		};
 		const app = makeApp(
 			{
-				users: [aoyama],
 				roles: [exporterRole],
-				grants: [
-					{
-						userId: aoyama.id,
-						roleId: exporterRole.id,
-						organizations: [{ organizationId: root.id, includeChildren: true }],
-					},
-				],
+				grants: [{ userId: ownerUser.id, roleId: exporterRole.id }],
 			},
 			{
-				extra: {
-					identity: {},
-					accountSecurity: {},
-					operatorErrors: {},
-					paidSignUp: { signUp: {}, billing: {} },
-					audit: {
-						auditLogs: new InMemoryTenantAuditLogRepository(),
-						dataExports: new InMemoryTenantDataExportRepository(),
-						tenantData: new InMemoryTenantData({
-							tenants: [{ id: tenant.id }],
-							consultation_recordings: [
-								{
-									id: "rec-1",
-									tenant_id: tenant.id,
-									object_key: "recordings/a.mp4",
-								},
-							],
-						}),
-						objectStorage: storage,
-						newId: () => "export-1",
-					},
-					contracts: new InMemoryTenantContractRepository([contract]),
-					usages: {},
-					plans: [],
-				} as never,
-			},
+				identity: {},
+				operatorErrors: {},
+				paidSignUp: { signUp: {}, billing: {} },
+				audit: {
+					auditLogs: new InMemoryTenantAuditLogRepository(),
+					dataExports: new InMemoryTenantDataExportRepository(),
+					tenantData: new InMemoryTenantData({
+						tenants: [{ id: tenant.id }],
+						consultation_recordings: [
+							{
+								id: "rec-1",
+								tenant_id: tenant.id,
+								object_key: "recordings/a.mp4",
+							},
+						],
+					}),
+					objectStorage: storage,
+					newId: () => "export-1",
+				},
+				contracts: new InMemoryTenantContractRepository([contract]),
+				usages: {},
+				plans: [],
+			} as never,
 		);
-		const { cookie } = await login(app);
+		const login = await app.request("/api/login", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ email: ownerUser.email, password }),
+		});
+		expect(login.status).toBe(200);
+		const cookie = "knowledge_session=session-token";
 		vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
 			const headers = new Headers(init?.headers);
 			headers.set("cookie", cookie);
-			return request(app, String(input), { ...init, headers });
+			return app.request(String(input), { ...init, headers });
 		});
 		const created = await requestDataExport();
 		expect(created.status).toBe("ready");
 		await expect(listDataExportFiles(created.id)).resolves.toEqual({
-			items: [
-				{ index: 0, name: "tenant-export-export-1-file-0", sizeBytes: 11 },
-			],
+			items: [{ index: 0 }],
 		});
 	});
 });

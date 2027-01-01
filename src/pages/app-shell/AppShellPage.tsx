@@ -6,7 +6,7 @@ import {
 	type Session,
 } from "./adapter/repository/useSessionRead";
 import { isContractExemptRoute, type AppRoute } from "./domain/appRoute";
-import { CONTRACT_NOT_ACTIVE_EVENT } from "./domain/contractNotActive";
+import { CONTRACT_NOT_ACTIVE_EVENT } from "../../adapter/repository/http/contractNotActive";
 import { SESSION_CHANGED_EVENT } from "./domain/sessionChanged";
 import ContractNotActiveNotice from "./adapter/presentation/ContractNotActiveNotice";
 import { useAuthConfig } from "../../components/ui/paidSignUpFlag";

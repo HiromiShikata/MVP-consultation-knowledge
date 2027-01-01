@@ -5,6 +5,8 @@ const messageByCode: Record<string, string> = {
 	forbidden: "この操作の権限がありません",
 	notFound: "対象が見つかりません",
 	tenantStopped: "このテナントは停止中です",
+	checkoutInProgress:
+		"お支払いの手続きを準備中です。しばらくしてから、もう一度お試しください",
 	invalidInvitation: "この招待は無効か、期限が切れています",
 	aiDailyLimit:
 		"AI の 1 日の利用上限に達しました。明日あらためてお試しください",
