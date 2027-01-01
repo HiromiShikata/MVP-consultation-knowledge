@@ -29,17 +29,29 @@ describe("reserveAiNeurons", () => {
 			expect(d.logError).not.toHaveBeenCalled();
 		},
 	);
-	it.each([undefined, "", "  ", "0"])(
-		"refuses the call without reserving when the limit setting is %j",
+	it.each([undefined, "", "  "])(
+		"refuses the call and logs a missing setting when the limit setting is %j",
 		async (limitSetting) => {
 			const d = deps();
 			expect(
 				await reserveAiNeurons({ db, neurons: 10, now, limitSetting }, d),
 			).toBe(false);
 			expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
-			expect(d.logError).not.toHaveBeenCalled();
+			expect(d.logError).toHaveBeenCalledTimes(1);
+			expect(d.logError).toHaveBeenCalledWith(
+				"AI daily neuron limit setting is missing",
+				expect.any(String),
+			);
 		},
 	);
+	it("refuses the call without a log when the limit is 0", async () => {
+		const d = deps();
+		expect(
+			await reserveAiNeurons({ db, neurons: 10, now, limitSetting: "0" }, d),
+		).toBe(false);
+		expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
+		expect(d.logError).not.toHaveBeenCalled();
+	});
 	it("refuses the call when the reservation is over the limit", async () => {
 		const d = deps(false);
 		expect(
