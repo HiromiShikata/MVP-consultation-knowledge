@@ -10,6 +10,10 @@ import type {
 	TenantDataRow,
 } from "./adapter-interface/repository/TenantDataRepository";
 
+/** The manifest of file keys stored beside the export JSON, so one file can be fetched without reading the whole export. */
+export const tenantDataExportFilesKeyOf = (objectKey: string): string =>
+	objectKey.replace(/\.json$/, "-files.json");
+
 const withoutColumns = (row: TenantDataRow, columns: string[]) =>
 	Object.fromEntries(
 		Object.entries(row).filter(([key]) => !columns.includes(key)),
@@ -56,6 +60,12 @@ export async function TenantDataExportRequest(
 		);
 		const objectKey = `tenant-exports/${input.tenantId}/${id}.json`;
 		await deps.objectStorage.put(objectKey, bytes.buffer, "application/json");
+		const manifest = new TextEncoder().encode(JSON.stringify(storedObjectKeys));
+		await deps.objectStorage.put(
+			tenantDataExportFilesKeyOf(objectKey),
+			manifest.buffer,
+			"application/json",
+		);
 		const ready: TenantDataExport = {
 			...pending,
 			status: "ready",

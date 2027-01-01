@@ -1,0 +1,173 @@
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import type { TenantContract } from "../../../domain/entity/TenantContract";
+import {
+	asObjectStorage,
+	InMemoryObjectStorage,
+	InMemoryTenantData,
+	InMemoryTenantDataExportRepository,
+	asTenantData,
+} from "../../../domain/usecase/tenantDataExportTestDoubles";
+import {
+	FixedClock,
+	InMemoryTenantAuditLogRepository,
+} from "../../../domain/usecase/testDoubles";
+import { InMemoryTenantContractRepository } from "../../../domain/usecase/testing/tenantContractInMemoryRepositories";
+import {
+	type TenantDataExportAuthorization,
+	createTenantDataExportRoutes,
+} from "./tenantDataExportRoutes";
+
+const endedContract = (tenantId: string): TenantContract => ({
+	tenantId,
+	planId: "plan",
+	status: "ended",
+	currentPeriodStartIso: "2026-10-01T00:00:00.000Z",
+	currentPeriodEndIso: "2026-11-01T00:00:00.000Z",
+	cancelRequestedAtIso: "2026-10-15T00:00:00.000Z",
+	deletionScheduledAtIso: "2027-01-30T00:00:00.000Z",
+	stripeCustomerId: null,
+	stripeSubscriptionId: null,
+	lastStripeEventAtIso: null,
+});
+
+const setup = (authorization: TenantDataExportAuthorization) => {
+	const tables = {
+		organizations: [{ id: "org-a", tenant_id: "tenant-a", name: "A社" }],
+		users: [
+			{
+				id: "u-a",
+				tenant_id: "tenant-a",
+				name: "A",
+				email: "a@example.com",
+				password_hash: "PH-SECRET",
+			},
+			{
+				id: "u-b",
+				tenant_id: "tenant-b",
+				name: "B",
+				email: "b@example.com",
+				password_hash: "PH-OTHER",
+			},
+		],
+		sessions: [{ token_hash: "TOKEN-SECRET", tenant_id: "tenant-a" }],
+		tenant_identity_providers: [
+			{ tenant_id: "tenant-a", encrypted_client_secret: "SSO-SECRET" },
+		],
+		consultations: [
+			{ id: "c-a", tenant_id: "tenant-a", title: "PASSAGE-A" },
+			{ id: "c-b", tenant_id: "tenant-b", title: "PASSAGE-B" },
+		],
+		consultation_recordings: [
+			{
+				id: "rec-a",
+				tenant_id: "tenant-a",
+				object_key: "r-a.webm",
+				thumbnail_key: null,
+			},
+			{
+				id: "rec-b",
+				tenant_id: "tenant-b",
+				object_key: "r-b.webm",
+				thumbnail_key: null,
+			},
+		],
+	};
+	const storage = new InMemoryObjectStorage();
+	storage.objects.set("r-a.webm", {
+		bytes: new TextEncoder().encode("AUDIO-A"),
+		contentType: "video/webm",
+	});
+	storage.objects.set("r-b.webm", {
+		bytes: new TextEncoder().encode("AUDIO-B"),
+		contentType: "video/webm",
+	});
+	const dataExports = new InMemoryTenantDataExportRepository();
+	const app = new Hono().route(
+		"/api",
+		createTenantDataExportRoutes({
+			auditLogs: new InMemoryTenantAuditLogRepository(),
+			contracts: new InMemoryTenantContractRepository([
+				endedContract("tenant-a"),
+			]),
+			dataExports,
+			tenantData: asTenantData(new InMemoryTenantData(tables)),
+			objectStorage: asObjectStorage(storage),
+			clock: new FixedClock("2026-12-28T00:00:00.000Z"),
+			newId: (() => {
+				let n = 0;
+				return () => `export-${++n}`;
+			})(),
+			authorize: async () => authorization,
+		}),
+	);
+	return { app, storage };
+};
+
+const allowed: TenantDataExportAuthorization = {
+	status: "ok",
+	userId: "u-a",
+	tenantId: "tenant-a",
+};
+
+describe("tenant data export routes", () => {
+	it("creates an export after the contract ended and lists only the tenant's exports", async () => {
+		const { app } = setup(allowed);
+		const created = await app.request("/api/tenant/data-exports", {
+			method: "POST",
+		});
+		expect(created.status).toBe(201);
+		const list = await app.request("/api/tenant/data-exports");
+		const body = (await list.json()) as { items: { id: string }[] };
+		expect(body.items.map((item) => item.id)).toEqual(["export-1"]);
+	});
+
+	it("keeps other tenants' rows and secrets out of the downloaded export", async () => {
+		const { app } = setup(allowed);
+		await app.request("/api/tenant/data-exports", { method: "POST" });
+		const download = await app.request(
+			"/api/tenant/data-exports/export-1/download",
+		);
+		expect(download.status).toBe(200);
+		const text = await download.text();
+		expect(text).toContain("PASSAGE-A");
+		for (const leaked of [
+			"PASSAGE-B",
+			"PH-SECRET",
+			"PH-OTHER",
+			"TOKEN-SECRET",
+			"SSO-SECRET",
+			"b@example.com",
+			"r-b.webm",
+		])
+			expect(text).not.toContain(leaked);
+	});
+
+	it("downloads one listed file by index and refuses an index outside the manifest", async () => {
+		const { app } = setup(allowed);
+		await app.request("/api/tenant/data-exports", { method: "POST" });
+		const listed = await app.request("/api/tenant/data-exports/export-1/files");
+		expect(await listed.json()).toEqual({ items: [{ index: 0 }] });
+		const file = await app.request("/api/tenant/data-exports/export-1/files/0");
+		expect(file.status).toBe(200);
+		expect(await file.text()).toBe("AUDIO-A");
+		const outside = await app.request(
+			"/api/tenant/data-exports/export-1/files/1",
+		);
+		expect(outside.status).toBe(404);
+	});
+
+	it("refuses a user without exportTenantData with 403", async () => {
+		const { app } = setup({ status: "forbidden" });
+		const response = await app.request("/api/tenant/data-exports", {
+			method: "POST",
+		});
+		expect(response.status).toBe(403);
+	});
+
+	it("refuses an unauthenticated request with 401", async () => {
+		const { app } = setup({ status: "unauthenticated" });
+		const response = await app.request("/api/tenant/data-exports");
+		expect(response.status).toBe(401);
+	});
+});
