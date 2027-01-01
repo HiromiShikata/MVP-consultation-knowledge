@@ -58,7 +58,10 @@ beforeEach(() => {
 			if (key === "GET /terms/current") return termsResponse();
 			if (key === "GET /plan") return planResponse();
 			if (key === "POST /sign-up/email")
-				return respond(429, { error: { code: "resendTooSoon" } });
+				return respond(429, {
+					error: { code: "rateLimited" },
+					retryAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+				});
 			throw new Error(`unexpected request ${key}`);
 		}),
 	);

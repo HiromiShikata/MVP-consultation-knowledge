@@ -33,6 +33,7 @@ import { D1TenantSignUpWriter } from "../../repository/d1/D1TenantSignUpWriter";
 import { D1TenantStripeEventRepository } from "../../repository/d1/D1TenantStripeEventRepository";
 import { D1TermsDocumentVersionRepository } from "../../repository/d1/D1TermsDocumentVersionRepository";
 import { D1UsedSamlAssertionRepository } from "../../repository/d1/D1UsedSamlAssertionRepository";
+import { D1AttemptLimitRepository } from "../../repository/d1/D1AttemptLimitRepository";
 import { D1UserEmailVerificationRepository } from "../../repository/d1/D1UserEmailVerificationRepository";
 import { D1UserRepository } from "../../repository/d1/D1UserRepository";
 import { D1UserRoleGrantRepository } from "../../repository/d1/D1UserRoleGrantRepository";
@@ -122,6 +123,7 @@ describe("paid SaaS flow", () => {
 			monthlyUsages: new D1TenantMonthlyUsageRepository(db),
 			plans: [standardPlan],
 			hashCode: async (value) => `hashcode:${value}`,
+			attemptLimits: new D1AttemptLimitRepository(db),
 			identity: {
 				identityProviders: new D1TenantIdentityProviderRepository(db),
 				signOnRequests: new D1TenantSignOnRequestRepository(db),
