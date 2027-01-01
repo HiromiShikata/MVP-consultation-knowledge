@@ -14,6 +14,8 @@ import type { TenantStripeEventRepository } from "../adapter-interface/repositor
 import type {
 	TenantMonthlyUsageAddResult,
 	TenantMonthlyUsageRepository,
+	TenantMonthlyUsageSubtraction,
+	TenantRecordingSecondsOnceIncrement,
 } from "../adapter-interface/repository/TenantMonthlyUsageRepository";
 
 export class InMemoryTenantContractRepository
@@ -173,6 +175,54 @@ export class InMemoryTenantMonthlyUsageRepository
 		if (index === -1) this.rows.push(next);
 		else this.rows[index] = next;
 		return { outcome: "added", usage: next };
+	}
+	readonly countedRecordingIds = new Set<string>();
+	async subtractWithFloor(subtraction: TenantMonthlyUsageSubtraction) {
+		const index = this.rows.findIndex(
+			(row) =>
+				row.tenantId === subtraction.tenantId &&
+				row.utcMonth === subtraction.utcMonth,
+		);
+		if (index === -1) return;
+		const current = this.rows[index];
+		this.rows[index] = {
+			...current,
+			recordingSeconds: Math.max(
+				0,
+				current.recordingSeconds - subtraction.recordingSecondsDelta,
+			),
+			questionCount: Math.max(
+				0,
+				current.questionCount - subtraction.questionCountDelta,
+			),
+		};
+	}
+	async addRecordingSecondsOnce(
+		increment: TenantRecordingSecondsOnceIncrement,
+	) {
+		if (this.countedRecordingIds.has(increment.recordingId)) return;
+		this.countedRecordingIds.add(increment.recordingId);
+		const current = (this.rows.find(
+			(row) =>
+				row.tenantId === increment.tenantId &&
+				row.utcMonth === increment.utcMonth,
+		) ?? {
+			tenantId: increment.tenantId,
+			utcMonth: increment.utcMonth,
+			recordingSeconds: 0,
+			questionCount: 0,
+		}) as TenantMonthlyUsage;
+		const next = {
+			...current,
+			recordingSeconds: current.recordingSeconds + increment.recordingSeconds,
+		};
+		const index = this.rows.findIndex(
+			(row) =>
+				row.tenantId === increment.tenantId &&
+				row.utcMonth === increment.utcMonth,
+		);
+		if (index === -1) this.rows.push(next);
+		else this.rows[index] = next;
 	}
 }
 
