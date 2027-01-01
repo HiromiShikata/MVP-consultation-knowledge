@@ -35,6 +35,12 @@ describe("missingRequiredEnvironmentNames", () => {
 			expected: [],
 		},
 		{
+			name: "requires no name at all while paid sign-up is off, even when none is registered",
+			registeredNames: [],
+			paidSignUpEnabled: false,
+			expected: [],
+		},
+		{
 			name: "requires every paid name while paid sign-up is on",
 			registeredNames: allAlways,
 			paidSignUpEnabled: true,
@@ -86,8 +92,8 @@ describe("deployment environment contract", () => {
 		expect([...optionalDeployVariableNames]).toEqual(["PAID_SIGN_UP_ENABLED"]);
 	});
 
-	it("requires the core secret always and paid secrets only when enabled", () => {
-		expect(requiredDeploySecretNames(false)).toEqual(["SECRET_ENCRYPTION_KEY"]);
+	it("requires secrets only when paid sign-up is enabled", () => {
+		expect(requiredDeploySecretNames(false)).toEqual([]);
 		expect(requiredDeploySecretNames(true)).toEqual([
 			"SECRET_ENCRYPTION_KEY",
 			"CODE_HASH_KEY",

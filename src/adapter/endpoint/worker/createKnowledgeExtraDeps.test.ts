@@ -83,32 +83,33 @@ describe("createKnowledgeExtraDeps", () => {
 		expect((error as Error).message).toContain("PAID_SIGN_UP_INVITED_EMAILS");
 	});
 
-	it("builds only the account security deps when mail and key values are set without paid sign-up", async () => {
+	it("returns undefined when every mail and key value is set but paid sign-up is off", async () => {
 		const extra = await createKnowledgeExtraDeps(
 			{
-				DB: fakeDb,
-				OBJECTS: fakeBucket,
-				...mailAndKeyEnv(),
-				CODE_HASH_KEY: base64UrlKey(),
+				...paidEnv(),
+				PAID_SIGN_UP_ENABLED: undefined,
 			},
 			now,
 		);
-		expect(extra?.accountSecurity).toBeDefined();
-		expect(extra?.hashCode).toBeDefined();
-		expect(extra?.contracts).toBeDefined();
-		expect(extra?.monthlyUsages).toBeDefined();
-		expect(extra?.secretKey).toBeDefined();
-		expect(extra?.paidSignUp).toBeUndefined();
-		expect(paidDepsOf(extra as KnowledgeExtraDeps)).toBeNull();
+		expect(extra).toBeUndefined();
 	});
 
-	it("names the mail values that are missing when only part of them is set", async () => {
-		const error = await createKnowledgeExtraDeps(
+	it("returns undefined when paid sign-up is off and only part of the mail values is set", async () => {
+		const extra = await createKnowledgeExtraDeps(
 			{ DB: fakeDb, OBJECTS: fakeBucket, SES_REGION: "ap-northeast-1" },
 			now,
-		).catch((reason: unknown) => reason);
-		expect((error as Error).message).toContain("SES_ACCESS_KEY_ID");
-		expect((error as Error).message).not.toContain("ap-northeast-1");
+		);
+		expect(extra).toBeUndefined();
+	});
+
+	it("returns undefined when paid sign-up is switched off with false or 0", async () => {
+		for (const value of ["false", "0"]) {
+			const extra = await createKnowledgeExtraDeps(
+				{ ...paidEnv(), PAID_SIGN_UP_ENABLED: value },
+				now,
+			);
+			expect(extra).toBeUndefined();
+		}
 	});
 
 	it("builds every paid part when the paid sign-up variables are all set", async () => {
