@@ -249,13 +249,18 @@ export async function questionAsk(
 				}));
 		}
 	}
-	await ports.questions.insertWithAnswer(
-		question,
-		answer,
-		citations,
-		usage,
-		conflictsToSave,
-	);
+	try {
+		await ports.questions.insertWithAnswer(
+			question,
+			answer,
+			citations,
+			usage,
+			conflictsToSave,
+		);
+	} catch (error) {
+		await refund();
+		throw error;
+	}
 	return {
 		status: "created",
 		detail: await loadQuestionDetail(ports, caller, question),
