@@ -142,3 +142,68 @@ describe("paid sign-up flag values match the worker", () => {
 		);
 	});
 });
+
+describe("AI_DAILY_NEURON_LIMIT is required only while paid sign-up is on", () => {
+	it.each([
+		{
+			name: "C1: reports AI_DAILY_NEURON_LIMIT when paid sign-up is on and it is not registered",
+			paidSignUpEnabled: "true",
+			registeredNames: [...allAlways, ...allPaid],
+			expected: ["AI_DAILY_NEURON_LIMIT"],
+		},
+		{
+			name: "C1: reports AI_DAILY_NEURON_LIMIT for the invited mode too",
+			paidSignUpEnabled: "invited",
+			registeredNames: [
+				...allAlways,
+				...allPaid,
+				"PAID_SIGN_UP_INVITED_EMAILS",
+			],
+			expected: ["AI_DAILY_NEURON_LIMIT"],
+		},
+		{
+			name: "C1: reports AI_DAILY_NEURON_LIMIT for the value 1 as well",
+			paidSignUpEnabled: "1",
+			registeredNames: [...allAlways, ...allPaid],
+			expected: ["AI_DAILY_NEURON_LIMIT"],
+		},
+		{
+			name: "C2: does not report AI_DAILY_NEURON_LIMIT when paid sign-up is on and it is registered",
+			paidSignUpEnabled: "true",
+			registeredNames: [...allAlways, ...allPaid, "AI_DAILY_NEURON_LIMIT"],
+			expected: [],
+		},
+		{
+			name: "C3: does not report AI_DAILY_NEURON_LIMIT when paid sign-up is unset",
+			paidSignUpEnabled: undefined,
+			registeredNames: [...allAlways],
+			expected: [],
+		},
+		{
+			name: "C3: does not report AI_DAILY_NEURON_LIMIT when paid sign-up is the empty string",
+			paidSignUpEnabled: "",
+			registeredNames: [...allAlways],
+			expected: [],
+		},
+		{
+			name: "C3: does not report AI_DAILY_NEURON_LIMIT when paid sign-up is false",
+			paidSignUpEnabled: "false",
+			registeredNames: [...allAlways],
+			expected: [],
+		},
+		{
+			name: "C3: does not report AI_DAILY_NEURON_LIMIT when paid sign-up is 0",
+			paidSignUpEnabled: "0",
+			registeredNames: [...allAlways],
+			expected: [],
+		},
+	])("$name", ({ paidSignUpEnabled, registeredNames, expected }) => {
+		const missing = missingRequiredEnvironmentNames({
+			registeredNames,
+			paidSignUpEnabled: paidSignUpEnabled as never,
+		});
+		expect(missing.filter((n) => n === "AI_DAILY_NEURON_LIMIT")).toEqual(
+			expected,
+		);
+	});
+});

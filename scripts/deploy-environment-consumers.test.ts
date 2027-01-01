@@ -103,3 +103,34 @@ describe("Worker bindings are declared in the production environment", () => {
 		for (const name of declared) expect(production).toContain(name);
 	});
 });
+
+describe("the deploy workflow passes AI_DAILY_NEURON_LIMIT into the worker environment step", () => {
+	const workflowLines = readFileSync(
+		join(root, ".github", "workflows", "deploy.yml"),
+		"utf8",
+	).split("\n");
+	const stepStart = workflowLines.findIndex((line) =>
+		line.includes("node scripts/prepare-production-deploy.mjs"),
+	);
+	const envStart = workflowLines.findIndex(
+		(line, index) => index > stepStart && line.trim() === "env:",
+	);
+	const stepEnv: Record<string, string> = {};
+	for (const line of workflowLines.slice(envStart + 1)) {
+		const match = /^ {10}([A-Z0-9_]+): "(.*)"\s*$/.exec(line);
+		if (!match) break;
+		stepEnv[match[1] as string] = match[2] as string;
+	}
+
+	it("locates the worker environment step by its configuration command", () => {
+		expect(stepStart).toBeGreaterThanOrEqual(0);
+		expect(envStart).toBeGreaterThan(stepStart);
+		expect(stepEnv).toHaveProperty("PAID_SIGN_UP_ENABLED");
+	});
+
+	it("maps AI_DAILY_NEURON_LIMIT from the repository variable of the same name", () => {
+		expect(stepEnv.AI_DAILY_NEURON_LIMIT).toBe(
+			`\${{ vars.AI_DAILY_NEURON_LIMIT }}`,
+		);
+	});
+});

@@ -36,6 +36,7 @@ const paidEnv = (): KnowledgeWorkerEnvironment => ({
 	CODE_HASH_KEY: base64UrlKey(),
 	OPERATOR_EMAIL: "operator@example.com",
 	PAID_SIGN_UP_ENABLED: "true",
+	AI_DAILY_NEURON_LIMIT: "9000",
 	APP_BASE_URL: "https://knowledge.example.com",
 	STRIPE_SECRET_KEY: "stripe-test-secret-value",
 	STRIPE_WEBHOOK_SECRET: "stripe-test-webhook-value",
@@ -157,4 +158,66 @@ describe("dailyNeuronLimitOf", () => {
 		if (expected === "throws") expect(read).toThrow("AI_DAILY_NEURON_LIMIT");
 		else expect(read()).toBe(expected);
 	});
+});
+
+describe("AI_DAILY_NEURON_LIMIT in createKnowledgeExtraDeps", () => {
+	it.each([
+		{ name: "missing", value: undefined },
+		{ name: "empty", value: "" },
+	])(
+		"C1: rejects with a message naming AI_DAILY_NEURON_LIMIT when it is $name and paid sign-up is on",
+		async ({ value }) => {
+			const env = { ...paidEnv(), AI_DAILY_NEURON_LIMIT: value };
+			const error = await createKnowledgeExtraDeps(
+				env as KnowledgeWorkerEnvironment,
+				now,
+			).catch((reason: unknown) => reason);
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).message).toContain(
+				"AI_DAILY_NEURON_LIMIT is missing",
+			);
+		},
+	);
+
+	it("C2: does not reject for AI_DAILY_NEURON_LIMIT when it is a valid positive whole number and paid sign-up is on", async () => {
+		const error = await createKnowledgeExtraDeps(
+			{ ...paidEnv(), AI_DAILY_NEURON_LIMIT: "9000" },
+			now,
+		).catch((reason: unknown) => reason);
+		expect(error instanceof Error ? error.message : "resolved").not.toContain(
+			"AI_DAILY_NEURON_LIMIT is missing",
+		);
+	});
+
+	it.each([
+		{ name: "absent", value: undefined },
+		{ name: "empty", value: "" },
+	])(
+		"C3: returns undefined without throwing when AI_DAILY_NEURON_LIMIT is $name and paid sign-up is off",
+		async ({ value }) => {
+			const env = {
+				...paidEnv(),
+				PAID_SIGN_UP_ENABLED: undefined,
+				AI_DAILY_NEURON_LIMIT: value,
+			};
+			await expect(
+				createKnowledgeExtraDeps(env as KnowledgeWorkerEnvironment, now),
+			).resolves.toBeUndefined();
+		},
+	);
+
+	it.each(["false", "0"])(
+		"C3: returns undefined without throwing when AI_DAILY_NEURON_LIMIT is absent and PAID_SIGN_UP_ENABLED is %j",
+		async (flag) => {
+			const { AI_DAILY_NEURON_LIMIT: _absent, ...withoutLimit } = {
+				...paidEnv(),
+			} as KnowledgeWorkerEnvironment;
+			await expect(
+				createKnowledgeExtraDeps(
+					{ ...withoutLimit, PAID_SIGN_UP_ENABLED: flag },
+					now,
+				),
+			).resolves.toBeUndefined();
+		},
+	);
 });
