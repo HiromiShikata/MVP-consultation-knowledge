@@ -20,7 +20,8 @@ describe("TenantAccessStoppedScreen", () => {
 		expect(screen.getByText("利用停止中")).toBeInTheDocument();
 		expect(screen.getByText("お支払いを確認できません")).toBeInTheDocument();
 		expect(screen.getByText("サンプル株式会社")).toBeInTheDocument();
-		expect(screen.getByText("参加停止")).toBeInTheDocument();
+		expect(screen.getByText("録音と質問")).toBeInTheDocument();
+		expect(screen.getByText("停止")).toBeInTheDocument();
 		expect(screen.getByText("契約終了後90日保持")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "お支払い方法を確認" }));
 		expect(onOpenPortal).toHaveBeenCalledTimes(1);
