@@ -1,4 +1,4 @@
-import type { Plan } from "../../../domain/entity/Plan";
+import type { PaidPlan } from "../../config/paidSignUpConfig";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
 import type { SamlGateway } from "../../../domain/usecase/adapter-interface/SamlGateway";
 import type { StripeGateway } from "../../../domain/usecase/adapter-interface/gateway/StripeGateway";
@@ -57,7 +57,7 @@ export type PaidSignUpDeps = {
 export type KnowledgeCoreDeps = {
 	contracts: TenantContractRepository;
 	monthlyUsages: TenantMonthlyUsageRepository;
-	plans: Plan[];
+	plans: PaidPlan[];
 	secretKey?: CryptoKey;
 };
 

@@ -24,6 +24,9 @@ import { createQuestionRoutes, type QuestionRouteDeps } from "./questionRoutes";
 import { createReferenceDocumentRoutes } from "./referenceDocumentRoutes";
 import type { KnowledgeDeps } from "./restTypes";
 import { createRoleRoutes } from "./roleRoutes";
+import type { KnowledgeExtraDeps } from "./featureDeps";
+import { mountFeatureRoutes, tenantUsageGateOf } from "./featureRoutes";
+import { registerTenantContractGate } from "./tenantContractAccessGate";
 import { createTenantRoutes } from "./tenantRoutes";
 import { createTenantAuditRoutes } from "./tenantAuditRoutes";
 import { createUserRoutes } from "./userRoutes";
@@ -125,9 +128,10 @@ export type AppDeps = KnowledgeDeps &
 	ConsultationReviewDeps &
 	QuestionRouteDeps;
 
-export function createKnowledgeApp(deps: AppDeps) {
+export function createKnowledgeApp(deps: AppDeps, extra?: KnowledgeExtraDeps) {
 	const app = new Hono();
 	const auth = createAuth(deps);
+	const usageDeps = { ...deps, tenantUsage: tenantUsageGateOf(extra) };
 
 	app.use("/api/*", async (context, next) => {
 		const mutation = auditMutationOf(context.req.method, context.req.path);
@@ -175,12 +179,27 @@ export function createKnowledgeApp(deps: AppDeps) {
 		return context.text("Internal Server Error", 500);
 	});
 
-	app.route("/api", createAuthRoutes(deps));
+	if (extra) registerTenantContractGate(app, deps, extra.contracts, auth);
+	app.route(
+		"/api",
+		createAuthRoutes({
+			...deps,
+			loginChallenge: extra?.accountSecurity
+				? {
+						twoFactors: extra.accountSecurity.twoFactors,
+						challenges: extra.accountSecurity.challenges,
+						clock: deps.clock,
+						newLoginChallengeToken: deps.newSessionToken,
+						hashToken: deps.hashToken,
+					}
+				: undefined,
+		}),
+	);
 	app.route("/api", createConsultationRoutes(deps));
-	app.route("/api", createConsultationRecordingRoutes(deps));
+	app.route("/api", createConsultationRecordingRoutes(usageDeps));
 	app.route("/api", createHomeRoutes(deps));
 	app.route("/api", createConsultationReviewRoutes(deps));
-	app.route("/api", createQuestionRoutes(deps));
+	app.route("/api", createQuestionRoutes(usageDeps));
 	app.route("/api", createReferenceDocumentRoutes(deps));
 	app.get("/api/me", async (context) => {
 		const current = await auth.requireAuth(context);
@@ -267,6 +286,7 @@ export function createKnowledgeApp(deps: AppDeps) {
 			},
 		}),
 	);
+	mountFeatureRoutes(app, deps, auth, extra);
 
 	return app;
 }
