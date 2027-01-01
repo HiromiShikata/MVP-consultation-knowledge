@@ -40,6 +40,8 @@ Attribution: the voices `jf_tebukuro`, `jf_gongitsune` and `jm_kumo` were traine
 
 Consultation 1 was synthesized first; the audio of the product name was then cut out of that recording in two places, and the sample product name on screen is the shortened name (勤怠クラウド) accordingly.
 
+`npm run check:sample-recording -- <path to consultation-1.wav>` checks a recording against the turn timings of consultation 1 in `scripts/sample.json`. It fails when the WAV duration differs from `duration_ms`, when speech does not start within 200 ms of a turn's `timing_ms`, or when a gap before a turn has a peak above 4 on the 16-bit scale (about -78 dBFS). The WAV file is not read from the repository.
+
 The WAV files are not in this repository. Supply them to the walkthrough as described above, or upload them in the recording panel.
 
 ## Configuration
