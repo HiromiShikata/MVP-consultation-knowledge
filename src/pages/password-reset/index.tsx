@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { PublicPageLayout } from "../../components/ui";
+import { ApiError } from "../../adapter/repository/http/apiRequest";
+import { rateLimitedMessageOf } from "../rateLimitMessage";
 import { productName } from "../../domain/productName";
 import PasswordResetForm from "./adapter/presentation/PasswordResetForm";
 import { passwordResetLinkValues } from "./domain/passwordResetLink";
@@ -57,8 +59,12 @@ export default function PasswordResetPage(_props: PasswordResetPageProps) {
 							setRequestErrorMessage(null);
 							setRequestSent(true);
 						})
-						.catch(() =>
-							setRequestErrorMessage("確認コードを送信できませんでした"),
+						.catch((failure: unknown) =>
+							setRequestErrorMessage(
+								failure instanceof ApiError && failure.status === 429
+									? rateLimitedMessageOf(failure.body)
+									: "確認コードを送信できませんでした",
+							),
 						);
 				}}
 				onConfirm={(value) => {

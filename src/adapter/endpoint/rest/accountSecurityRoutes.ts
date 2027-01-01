@@ -25,6 +25,12 @@ import { UserTwoFactorStatusGet } from "../../../domain/usecase/UserTwoFactorSta
 import { createUserLoginTwoFactorRoutes } from "./userLoginTwoFactorRoutes";
 import { errorResponse, readJson, type createAuth } from "./auth";
 import {
+	AttemptLimitReserve,
+	MAIL_SEND_POLICY,
+	type AttemptLimitDeps,
+} from "../../../domain/usecase/AttemptLimitReserve";
+import { attemptLimitResponse, clientIpOf } from "./attemptLimitResponse";
+import {
 	tenantAuditEntry,
 	type TenantAuditRecorder,
 } from "./tenantAuditRecorder";
@@ -54,6 +60,7 @@ export type AccountSecurityRouteDeps = {
 	twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;
 	isSuperAdmin: (user: { id: string; tenantId: string }) => Promise<boolean>;
 	tenantAudit?: TenantAuditRecorder;
+	attemptLimit?: AttemptLimitDeps;
 };
 
 export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
@@ -76,6 +83,14 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 
 	routes.post("/password-reset", async (context) => {
 		const body = await readJson(context);
+		if (deps.attemptLimit) {
+			const decision = await AttemptLimitReserve(
+				deps.attemptLimit,
+				MAIL_SEND_POLICY,
+				[clientIpOf(context)],
+			);
+			if (!decision.ok) return attemptLimitResponse(context, decision);
+		}
 		await UserPasswordResetRequest(resetDependencies(), {
 			email: String(body.email ?? ""),
 		});

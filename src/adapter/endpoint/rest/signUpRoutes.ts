@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import type { createAuth } from "./auth";
 import { errorResponse, readJson } from "./auth";
+import {
+	AttemptLimitReserve,
+	MAIL_SEND_POLICY,
+	type AttemptLimitDeps,
+} from "../../../domain/usecase/AttemptLimitReserve";
+import { attemptLimitResponse, clientIpOf } from "./attemptLimitResponse";
 import type { Clock } from "../../../domain/usecase/adapter-interface/repository";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
 import type {
@@ -41,6 +47,7 @@ export type SignUpRouteDeps = {
 	hashToken: (value: string) => Promise<string>;
 	hashCode: (value: string) => Promise<string>;
 	hashPassword: (value: string) => Promise<string>;
+	attemptLimit?: AttemptLimitDeps;
 };
 
 const invitedSignUpRefused = (context: Parameters<typeof errorResponse>[0]) =>
@@ -71,6 +78,14 @@ export function createSignUpRoutes(deps: SignUpRouteDeps) {
 			return invitedSignUpRefused(context);
 		if (!isEmailAddressFormat(email))
 			return errorResponse(context, "invalidEmail", 422);
+		if (deps.attemptLimit) {
+			const decision = await AttemptLimitReserve(
+				deps.attemptLimit,
+				MAIL_SEND_POLICY,
+				[clientIpOf(context)],
+			);
+			if (!decision.ok) return attemptLimitResponse(context, decision);
+		}
 		const result = await UserEmailVerificationCreate(
 			{
 				verifications: deps.verifications,

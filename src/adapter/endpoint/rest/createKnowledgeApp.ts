@@ -189,6 +189,13 @@ export function createKnowledgeApp(deps: AppDeps, extra?: KnowledgeExtraDeps) {
 		"/api",
 		createAuthRoutes({
 			...deps,
+			attemptLimit: paid
+				? {
+						repository: paid.attemptLimits,
+						clock: deps.clock,
+						hashCode: paid.hashCode,
+					}
+				: undefined,
 			loginChallenge: extra?.accountSecurity
 				? {
 						twoFactors: extra.accountSecurity.twoFactors,

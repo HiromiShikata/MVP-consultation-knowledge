@@ -6,6 +6,7 @@ import SignUpAccountForm, {
 } from "./adapter/presentation/SignUpAccountForm";
 import SignUpConfirmation from "./adapter/presentation/SignUpConfirmation";
 import SignUpEmailVerificationForm from "./adapter/presentation/SignUpEmailVerificationForm";
+import { hasRetryAt, rateLimitedMessageOf } from "../rateLimitMessage";
 import {
 	SIGN_UP_ACCOUNT_SUBMIT_ERROR_TEXT,
 	SIGN_UP_ACCOUNT_PROBLEM_TEXT,
@@ -48,7 +49,10 @@ export type SignUpPageProps = { step: SignUpStep };
 
 function errorTextOf(error: unknown, messages: Record<string, string>): string {
 	if (error instanceof SignUpApiError) {
-		if (error.status === 429) return SIGN_UP_TOO_MANY_MAIL_REQUESTS_TEXT;
+		if (error.status === 429)
+			return hasRetryAt(error.body)
+				? rateLimitedMessageOf(error.body)
+				: SIGN_UP_TOO_MANY_MAIL_REQUESTS_TEXT;
 		if (error.reason === "http403" || error.reason === "signUpNotAccepted")
 			return SIGN_UP_NOT_ACCEPTED_TEXT;
 		const text = messages[error.reason];

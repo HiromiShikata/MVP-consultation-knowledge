@@ -3,6 +3,13 @@ import { UserLogin } from "../../../domain/usecase/UserLogin";
 import { UserLogout } from "../../../domain/usecase/UserLogout";
 import { TenantAuditLogRecord } from "../../../domain/usecase/TenantAuditLogRecord";
 import { createAuth, errorResponse, readCookieToken, readJson } from "./auth";
+import {
+	AttemptLimitClear,
+	AttemptLimitReserve,
+	LOGIN_ATTEMPT_POLICY,
+	type AttemptLimitDeps,
+} from "../../../domain/usecase/AttemptLimitReserve";
+import { attemptLimitResponse, clientIpOf } from "./attemptLimitResponse";
 import type { KnowledgeDeps } from "./restTypes";
 import {
 	UserLoginChallengeCreate,
@@ -12,13 +19,30 @@ import {
 export const SESSION_COOKIE_NAME = "knowledge_session";
 
 export function createAuthRoutes(
-	deps: KnowledgeDeps & { loginChallenge?: LoginChallengeDependencies },
+	deps: KnowledgeDeps & {
+		loginChallenge?: LoginChallengeDependencies;
+		attemptLimit?: AttemptLimitDeps;
+	},
 ) {
 	const routes = new Hono();
 	const auth = createAuth(deps);
 
 	routes.post("/login", async (context) => {
 		const body = await readJson(context);
+		const attemptKeyParts = [
+			String(body.email ?? "")
+				.trim()
+				.toLowerCase(),
+			clientIpOf(context),
+		];
+		if (deps.attemptLimit) {
+			const decision = await AttemptLimitReserve(
+				deps.attemptLimit,
+				LOGIN_ATTEMPT_POLICY,
+				attemptKeyParts,
+			);
+			if (!decision.ok) return attemptLimitResponse(context, decision);
+		}
 		const result = await UserLogin(
 			{
 				users: deps.users,
@@ -44,6 +68,12 @@ export function createAuthRoutes(
 			},
 		);
 		if (!result.ok) return errorResponse(context, result.reason);
+		if (deps.attemptLimit)
+			await AttemptLimitClear(
+				deps.attemptLimit,
+				LOGIN_ATTEMPT_POLICY,
+				attemptKeyParts,
+			);
 		if ("challengeToken" in result)
 			return context.json({
 				ok: true,

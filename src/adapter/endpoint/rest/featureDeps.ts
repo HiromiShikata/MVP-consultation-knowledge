@@ -1,3 +1,4 @@
+import type { AttemptLimitRepository } from "../../../domain/usecase/adapter-interface/repository/AttemptLimitRepository";
 import type { PaidPlan } from "../../config/paidSignUpConfig";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
 import type { SamlGateway } from "../../../domain/usecase/adapter-interface/SamlGateway";
@@ -90,6 +91,7 @@ export type KnowledgePaidDeps = {
 		twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;
 	};
 	hashCode: (value: string) => Promise<string>;
+	attemptLimits: AttemptLimitRepository;
 	paidSignUp: PaidSignUpDeps | null;
 	audit: {
 		auditLogs: TenantAuditLogRepository;

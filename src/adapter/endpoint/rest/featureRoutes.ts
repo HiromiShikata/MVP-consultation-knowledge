@@ -96,6 +96,14 @@ export function mountFeatureRoutes(
 				newTotpSecret: security.newTotpSecret,
 				requireAuth: auth.requireAuth,
 				hashCode,
+				attemptLimit:
+					paid === null
+						? undefined
+						: {
+								repository: paid.attemptLimits,
+								clock: deps.clock,
+								hashCode,
+							},
 				twoFactorDisableAttempts: security.twoFactorDisableAttempts,
 				isSuperAdmin: auth.userIsSuperAdmin,
 			}),
@@ -145,6 +153,11 @@ export function mountFeatureRoutes(
 	app.route(
 		"/api",
 		createSignUpRoutes({
+			attemptLimit: {
+				repository: paid.attemptLimits,
+				clock: deps.clock,
+				hashCode: paid.hashCode,
+			},
 			auth,
 			clock: deps.clock,
 			sessions: deps.sessions,

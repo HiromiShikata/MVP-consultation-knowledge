@@ -3,12 +3,14 @@ import type { SignUpPlan, SignUpTermsVersion } from "../../domain/SignUp";
 export class SignUpApiError extends Error {
 	readonly reason: string;
 	readonly status: number;
+	readonly body: unknown;
 
-	constructor(reason: string, status: number) {
+	constructor(reason: string, status: number, body: unknown = null) {
 		super(reason);
 		this.name = "SignUpApiError";
 		this.reason = reason;
 		this.status = status;
+		this.body = body;
 	}
 }
 
@@ -22,8 +24,7 @@ export type SignUpTenantInput = {
 	agreedTermsDocumentVersionIds: string[];
 };
 
-async function failureReason(response: Response): Promise<string> {
-	const body: unknown = await response.json().catch(() => null);
+function failureReason(body: unknown, status: number): string {
 	if (
 		typeof body === "object" &&
 		body !== null &&
@@ -34,7 +35,7 @@ async function failureReason(response: Response): Promise<string> {
 		typeof body.error.code === "string"
 	)
 		return body.error.code;
-	return `http${response.status}`;
+	return `http${status}`;
 }
 
 async function requestJson<T>(
@@ -46,8 +47,14 @@ async function requestJson<T>(
 		credentials: "include",
 		headers: { "content-type": "application/json" },
 	});
-	if (!response.ok)
-		throw new SignUpApiError(await failureReason(response), response.status);
+	if (!response.ok) {
+		const body: unknown = await response.json().catch(() => null);
+		throw new SignUpApiError(
+			failureReason(body, response.status),
+			response.status,
+			body,
+		);
+	}
 	return (await response.json()) as T;
 }
 

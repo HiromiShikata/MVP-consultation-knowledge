@@ -24,6 +24,7 @@ import {
 import { createOpenIdConnectGateway } from "../../identity/OpenIdConnectHttp";
 import { SesMailSender } from "../../mail/SesMailSender";
 import type { D1RepositoryDatabase } from "../../repository/d1/D1RepositoryDatabase";
+import { D1AttemptLimitRepository } from "../../repository/d1/D1AttemptLimitRepository";
 import { D1NeuronLimitNoticeRepository } from "../../repository/d1/D1NeuronLimitNoticeRepository";
 import { D1OperatorErrorStateRepository } from "../../repository/d1/D1OperatorErrorStateRepository";
 import { D1SessionRepository } from "../../repository/d1/D1SessionRepository";
@@ -303,6 +304,7 @@ export async function createKnowledgeExtraDeps(
 			paid.appBaseUrl,
 		),
 		hashCode,
+		attemptLimits: new D1AttemptLimitRepository(db),
 		paidSignUp,
 		audit: {
 			auditLogs: new D1TenantAuditLogRepository(db),

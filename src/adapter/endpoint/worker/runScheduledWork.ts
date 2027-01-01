@@ -7,6 +7,7 @@ import {
 	ScheduledDailyWork,
 	type ScheduledPart,
 } from "../../../domain/usecase/ScheduledDailyWork";
+import { AttemptLimitPurge } from "../../../domain/usecase/AttemptLimitReserve";
 import { TenantDataPurge } from "../../../domain/usecase/TenantDataPurge";
 import { UserEmailVerificationPurge } from "../../../domain/usecase/UserEmailVerificationPurge";
 import { paidDepsOf, type KnowledgeExtraDeps } from "../rest/featureDeps";
@@ -33,6 +34,14 @@ export async function runScheduledWork(
 					TenantDataPurge({
 						tenantData: paid.audit.tenantData,
 						objects: paid.audit.objectStorage,
+						clock: { nowIso: () => input.nowIso },
+					}),
+			},
+			{
+				name: "AttemptLimitPurge",
+				run: () =>
+					AttemptLimitPurge({
+						repository: paid.attemptLimits,
 						clock: { nowIso: () => input.nowIso },
 					}),
 			},
