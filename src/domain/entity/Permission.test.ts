@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { PERMISSION_KEYS, PERMISSION_LABELS } from "./Permission";
+import {
+	availablePermissionKeys,
+	PERMISSION_KEYS,
+	PERMISSION_LABELS,
+	type PermissionKey,
+} from "./Permission";
 
 test("the foundation and paid-service permissions each have a label", () => {
 	expect(PERMISSION_KEYS).toEqual([
@@ -24,4 +29,27 @@ test("the foundation and paid-service permissions each have a label", () => {
 		"テナントのデータをエクスポートする",
 		"SSO を設定する",
 	]);
+});
+
+test("the paid-service permissions are offered only when paid sign-up is on", () => {
+	const cases: ReadonlyArray<{
+		paidSignUpEnabled: boolean;
+		expected: ReadonlyArray<PermissionKey>;
+	}> = [
+		{ paidSignUpEnabled: true, expected: PERMISSION_KEYS },
+		{
+			paidSignUpEnabled: false,
+			expected: [
+				"recordConsultation",
+				"reviewConsultation",
+				"askQuestion",
+				"manageReferenceDocuments",
+				"manageUsersAndOrganizations",
+				"manageTenantSettings",
+			],
+		},
+	];
+	for (const { paidSignUpEnabled, expected } of cases) {
+		expect(availablePermissionKeys(paidSignUpEnabled)).toEqual(expected);
+	}
 });

@@ -8,8 +8,9 @@ import {
 } from "../../../../components/ui";
 import "../../../../components/ui/form-stack.css";
 import "./RoleForm.css";
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import {
-	PERMISSION_KEYS,
+	availablePermissionKeys,
 	PERMISSION_LABELS,
 	type PermissionKey,
 } from "../../../../domain/entity/Permission";
@@ -56,6 +57,7 @@ export default function RoleForm({
 	onSubmit,
 	onDelete,
 }: RoleFormProps) {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [name, setName] = useState(initial?.name ?? "");
 	const [permissions, setPermissions] = useState<PermissionKey[]>(
 		initial?.permissions ?? [],
@@ -103,7 +105,7 @@ export default function RoleForm({
 			<SectionCard title="業務権限">
 				<fieldset disabled={readOnly} className="form-stack">
 					<legend className="visually-hidden">業務権限</legend>
-					{PERMISSION_KEYS.map((key) => (
+					{availablePermissionKeys(paidSignUpEnabled).map((key) => (
 						<label key={key}>
 							<input
 								type="checkbox"

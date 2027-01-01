@@ -25,3 +25,18 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
 	exportTenantData: "テナントのデータをエクスポートする",
 	manageIdentityProvider: "SSO を設定する",
 };
+
+export const PAID_SIGN_UP_PERMISSION_KEYS: ReadonlyArray<PermissionKey> = [
+	"manageContract",
+	"exportTenantData",
+	"manageIdentityProvider",
+];
+
+export const availablePermissionKeys = (
+	paidSignUpEnabled: boolean,
+): ReadonlyArray<PermissionKey> =>
+	paidSignUpEnabled
+		? PERMISSION_KEYS
+		: PERMISSION_KEYS.filter(
+				(key) => !PAID_SIGN_UP_PERMISSION_KEYS.includes(key),
+			);
