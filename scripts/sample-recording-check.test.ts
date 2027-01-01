@@ -147,4 +147,32 @@ describe("checkSampleRecording", () => {
 		wav.writeUInt16LE(8, 34);
 		expect(() => parseWav(wav)).toThrow("the file is not 16-bit PCM");
 	});
+
+	it("rejects malformed WAV containers", () => {
+		const validHeader = Buffer.alloc(12);
+		validHeader.write("RIFF", 0);
+		validHeader.write("WAVE", 8);
+		const cases = [
+			{
+				name: "a truncated header",
+				wav: Buffer.alloc(11),
+				error: "the file is not a RIFF/WAVE file",
+			},
+			{
+				name: "an invalid RIFF signature",
+				wav: Buffer.from("RIFX0000WAVE"),
+				error: "the file is not a RIFF/WAVE file",
+			},
+			{
+				name: "a container without fmt or data chunks",
+				wav: validHeader,
+				error: "the file has no fmt or data chunk",
+			},
+		];
+
+		for (const testCase of cases)
+			expect(() => parseWav(testCase.wav), testCase.name).toThrow(
+				testCase.error,
+			);
+	});
 });
