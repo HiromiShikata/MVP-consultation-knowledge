@@ -23,7 +23,12 @@ describe("TenantSettingsForm", () => {
 					onSubmit={onSubmit}
 				/>,
 			);
-			const input = screen.getByLabelText(/経験年数/) as HTMLInputElement;
+			const input = screen.getByLabelText(
+				"信頼度の判定に使用する経験年数",
+			) as HTMLInputElement;
+			expect(
+				screen.queryByLabelText("信頼の目安に使う経験年数"),
+			).not.toBeInTheDocument();
 			expect(input.value).toBe("3");
 			fireEvent.change(input, { target: { value: String(value) } });
 			fireEvent.click(screen.getByRole("button", { name: "変更を保存" }));
