@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import {
 	capture,
+	checkoutCompletedEvent,
+	fakeCheckoutSessionOf,
 	latestVerificationCode,
+	signedStripeWebhook,
 	uniqueSignUpAccount,
 } from "./support";
 
@@ -45,4 +48,50 @@ test("with paid sign-up on, a company reaches the final confirmation after verif
 		page.getByRole("button", { name: "Stripe で支払う" }),
 	).toBeDisabled();
 	await capture(page, "sign-up-confirm-on");
+
+	await page.getByLabel("各文書に同意します").check();
+	await expect(
+		page.getByRole("button", { name: "Stripe で支払う" }),
+	).toBeEnabled();
+	await capture(page, "sign-up-confirm-consented-on");
+
+	await page.getByRole("button", { name: "Stripe で支払う" }).click();
+	await page.waitForURL(/\/checkout\/cs_e2e_\d+$/);
+	const checkoutSessionId = /cs_e2e_\d+$/.exec(page.url())?.[0] ?? "";
+
+	const productPage = await page.context().newPage();
+	await productPage.goto("/login");
+	await productPage.getByLabel("メールアドレス", { exact: true }).fill(account.email);
+	await productPage.getByLabel("パスワード", { exact: true }).fill(account.password);
+	await productPage.getByRole("button", { name: "ログイン", exact: true }).click();
+	await expect(productPage).toHaveURL(/\/home$/);
+	const blockedResponse = await productPage.request.get("/api/consultations");
+	expect(blockedResponse.status()).toBe(403);
+	await productPage.goto(`/t/${account.slug}/consultations`);
+	await expect(
+		productPage.getByRole("heading", { name: "契約が有効ではありません" }),
+	).toBeVisible();
+	await capture(productPage, "consultations-blocked-before-payment-on");
+	await productPage.close();
+
+	await page.getByRole("button", { name: "支払う" }).click();
+	await expect(page).toHaveURL(
+		new RegExp(`/t/${account.slug}/settings/billing\\?checkout=success$`),
+	);
+	const session = await fakeCheckoutSessionOf(checkoutSessionId);
+	const nowSeconds = Math.floor(Date.now() / 1000);
+	const webhook = signedStripeWebhook(
+		checkoutCompletedEvent({
+			eventId: `evt_e2e_checkout_${checkoutSessionId}`,
+			session,
+			nowSeconds,
+		}),
+		nowSeconds,
+	);
+	const delivered = await page.request.post("/api/stripe/webhook", webhook);
+	expect(delivered.status()).toBe(200);
+
+	await page.goto(`/t/${account.slug}/consultations`);
+	await expect(page.getByRole("heading", { name: "相談一覧" })).toBeVisible();
+	await capture(page, "consultations-on");
 });

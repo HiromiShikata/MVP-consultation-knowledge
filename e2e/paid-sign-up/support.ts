@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
@@ -50,5 +51,65 @@ export const uniqueSignUpAccount = () => {
 		name: "架空 太郎",
 		email: `owner-${stamp}@e2e-paid.example`,
 		password: `e2e-password-${stamp}`,
+	};
+};
+
+export const stripeWebhookSecret = "whsec_e2e_placeholder";
+export const stripeProductKey = "consultation-knowledge";
+
+type FakeCheckoutSession = {
+	id: string;
+	tenantId: string;
+	customerId: string;
+	subscriptionId: string;
+};
+
+export const fakeCheckoutSessionOf = async (
+	checkoutSessionId: string,
+): Promise<FakeCheckoutSession> => {
+	const response = await fetch(
+		`${fakeExternalURL}/v1/checkout/sessions/${checkoutSessionId}`,
+	);
+	expect(response.ok, "the fake checkout session exists").toBe(true);
+	return (await response.json()) as FakeCheckoutSession;
+};
+
+export const checkoutCompletedEvent = (input: {
+	eventId: string;
+	session: FakeCheckoutSession;
+	nowSeconds: number;
+}) => ({
+	id: input.eventId,
+	object: "event",
+	type: "checkout.session.completed",
+	created: input.nowSeconds,
+	data: {
+		object: {
+			id: input.session.id,
+			object: "checkout.session",
+			customer: input.session.customerId,
+			subscription: input.session.subscriptionId,
+			metadata: {
+				product: stripeProductKey,
+				tenant_id: input.session.tenantId,
+			},
+		},
+	},
+});
+
+export const signedStripeWebhook = (
+	event: Record<string, unknown>,
+	nowSeconds: number,
+) => {
+	const body = JSON.stringify(event);
+	const signature = createHmac("sha256", stripeWebhookSecret)
+		.update(`${nowSeconds}.${body}`)
+		.digest("hex");
+	return {
+		data: body,
+		headers: {
+			"content-type": "application/json",
+			"stripe-signature": `t=${nowSeconds},v1=${signature}`,
+		},
 	};
 };

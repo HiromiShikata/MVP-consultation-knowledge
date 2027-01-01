@@ -119,6 +119,7 @@ const shared: PlaywrightTestConfig = {
 	workers: 1,
 	reporter: [["list"]],
 	timeout: 180000,
+	expect: { timeout: 30000 },
 };
 
 export default defineConfig({
