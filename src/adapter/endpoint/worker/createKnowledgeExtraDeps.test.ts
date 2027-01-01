@@ -85,10 +85,16 @@ describe("createKnowledgeExtraDeps", () => {
 
 	it("builds only the account security deps when mail and key values are set without paid sign-up", async () => {
 		const extra = await createKnowledgeExtraDeps(
-			{ DB: fakeDb, OBJECTS: fakeBucket, ...mailAndKeyEnv() },
+			{
+				DB: fakeDb,
+				OBJECTS: fakeBucket,
+				...mailAndKeyEnv(),
+				CODE_HASH_KEY: base64UrlKey(),
+			},
 			now,
 		);
 		expect(extra?.accountSecurity).toBeDefined();
+		expect(extra?.hashCode).toBeDefined();
 		expect(extra?.contracts).toBeDefined();
 		expect(extra?.monthlyUsages).toBeDefined();
 		expect(extra?.secretKey).toBeDefined();
