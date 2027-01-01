@@ -3,6 +3,11 @@ import type { TenantContract } from "../../entity/TenantContract";
 import type { TenantPayment } from "../../entity/TenantPayment";
 import type { TenantStripeEventRecord } from "../../entity/TenantStripeEvent";
 import type { TenantMeetingMinuteReservation } from "../../entity/TenantMeetingMinuteReservation";
+import type {
+	TenantMonthlyUsage,
+	TenantMonthlyUsageIncrement,
+	UtcMonth,
+} from "../../entity/TenantMonthlyUsage";
 import type { TenantUsage } from "../../entity/TenantUsage";
 import type { TenantCheckoutSessionRepository } from "../adapter-interface/repository/TenantCheckoutSessionRepository";
 import type { TenantContractRepository } from "../adapter-interface/repository/TenantContractRepository";
@@ -10,6 +15,10 @@ import type { TenantPaymentRepository } from "../adapter-interface/repository/Te
 import type { TenantStripeEventRepository } from "../adapter-interface/repository/TenantStripeEventRepository";
 import type { TenantMeetingMinuteReservationRepository } from "../adapter-interface/repository/TenantMeetingMinuteReservationRepository";
 import type { TenantUsageRepository } from "../adapter-interface/repository/TenantUsageRepository";
+import type {
+	TenantMonthlyUsageAddResult,
+	TenantMonthlyUsageRepository,
+} from "../adapter-interface/repository/TenantMonthlyUsageRepository";
 
 export class InMemoryTenantContractRepository
 	implements TenantContractRepository
@@ -208,5 +217,51 @@ export class InMemoryTenantMeetingMinuteReservationRepository
 					row.tenantId === tenantId && row.periodStartIso === periodStartIso,
 			)
 			.map((row) => ({ ...row }));
+	}
+}
+
+export class InMemoryTenantMonthlyUsageRepository
+	implements TenantMonthlyUsageRepository
+{
+	readonly rows: TenantMonthlyUsage[] = [];
+	async findByTenantAndMonth(tenantId: string, utcMonth: UtcMonth) {
+		return (
+			this.rows.find(
+				(row) => row.tenantId === tenantId && row.utcMonth === utcMonth,
+			) ?? null
+		);
+	}
+	async addWithinLimit(
+		increment: TenantMonthlyUsageIncrement,
+	): Promise<TenantMonthlyUsageAddResult> {
+		const current = await this.findByTenantAndMonth(
+			increment.tenantId,
+			increment.utcMonth,
+		);
+		const recordingSeconds =
+			(current?.recordingSeconds ?? 0) + increment.recordingSecondsDelta;
+		const questionCount =
+			(current?.questionCount ?? 0) + increment.questionCountDelta;
+		if (
+			recordingSeconds > increment.limit.recordingSeconds ||
+			questionCount > increment.limit.questionCount
+		)
+			return { outcome: "limitExceeded" };
+		const usage: TenantMonthlyUsage = {
+			tenantId: increment.tenantId,
+			utcMonth: increment.utcMonth,
+			recordingSeconds,
+			questionCount,
+		};
+		this.rows.splice(
+			0,
+			this.rows.length,
+			...this.rows.filter(
+				(row) =>
+					!(row.tenantId === usage.tenantId && row.utcMonth === usage.utcMonth),
+			),
+			usage,
+		);
+		return { outcome: "added", usage };
 	}
 }
