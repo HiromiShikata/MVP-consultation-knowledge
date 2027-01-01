@@ -49,7 +49,7 @@ export default function TenantAccessStoppedPage({
 				tenantName={tenantName}
 				deletionScheduledLabel={deletionScheduledLabel}
 				canManageContract={false}
-				dataExportHref={`/${tenantSlug}/settings/data-export`}
+				dataExportHref={`/t/${tenantSlug}/settings/data-export`}
 				planId={null}
 			/>
 		);
@@ -95,7 +95,7 @@ function ManagedTenantAccessStoppedPage({
 					failure.code === "checkoutPaymentConfirming"
 				) {
 					window.location.assign(
-						`/${tenantSlug}/settings/billing?checkout=success`,
+						`/t/${tenantSlug}/settings/billing?checkout=success`,
 					);
 					return;
 				}
@@ -115,7 +115,7 @@ function ManagedTenantAccessStoppedPage({
 			tenantName={tenantName}
 			deletionScheduledLabel={deletionScheduledLabel}
 			canManageContract={true}
-			dataExportHref={`/${tenantSlug}/settings/data-export`}
+			dataExportHref={`/t/${tenantSlug}/settings/data-export`}
 			planId={contract?.planId ?? null}
 			busy={busy}
 			errorMessage={checkoutNotice ?? errorMessage}

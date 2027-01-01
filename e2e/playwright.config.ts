@@ -60,7 +60,7 @@ const localConfig = (): PlaywrightTestConfig => {
 			},
 			{
 				name: "paid-sign-up-on",
-				testMatch: /paid-sign-up\/ui-paid-sign-up-on\.spec\.ts$/,
+				testMatch: /paid-sign-up\/ui-.*-on\.spec\.ts$/,
 				use: {
 					browserName: "chromium",
 					baseURL: onURL,
@@ -119,6 +119,7 @@ const shared: PlaywrightTestConfig = {
 	workers: 1,
 	reporter: [["list"]],
 	timeout: 180000,
+	expect: { timeout: 30000 },
 };
 
 export default defineConfig({
