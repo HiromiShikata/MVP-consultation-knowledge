@@ -1,0 +1,98 @@
+import {
+	TENANT_EMAIL_KEYED_TABLES,
+	TENANT_LINKED_TABLES,
+	TENANT_OWNED_DELETION_ORDER,
+	TENANT_OWNED_TABLES,
+	TENANT_STORED_OBJECT_COLUMNS,
+} from "../../../domain/entity/TenantDataTable";
+import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
+import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
+
+const scopeOf = (table: string): string => {
+	const owned = TENANT_OWNED_TABLES.find((entry) => entry.table === table);
+	if (owned) return `${owned.ownerColumn} = ?`;
+	const linked = TENANT_LINKED_TABLES.find((entry) => entry.table === table);
+	if (!linked) throw new Error(`unclassified tenant table: ${table}`);
+	return `${linked.link.column} IN (SELECT ${linked.link.parentColumn} FROM ${linked.link.parentTable} WHERE ${scopeOf(linked.link.parentTable)})`;
+};
+
+export class D1TenantDataRepository implements TenantDataRepository {
+	constructor(private readonly db: D1RepositoryDatabase) {}
+
+	async listTenantIdsDueForDeletion(nowIso: string): Promise<string[]> {
+		const result = await this.db
+			.prepare(
+				"SELECT tenant_id FROM tenant_contracts WHERE status = 'ended' AND deletion_scheduled_at_iso IS NOT NULL AND deletion_scheduled_at_iso <= ? ORDER BY tenant_id",
+			)
+			.bind(nowIso)
+			.all<{ tenant_id: string }>();
+		return result.results.map((row) => row.tenant_id);
+	}
+
+	async listObjectKeys(tenantId: string): Promise<string[]> {
+		const keys: string[] = [];
+		for (const { table, columns } of TENANT_STORED_OBJECT_COLUMNS) {
+			const result = await this.db
+				.prepare(
+					`SELECT ${columns.join(", ")} FROM ${table} WHERE ${scopeOf(table)}`,
+				)
+				.bind(tenantId)
+				.all<Record<string, unknown>>();
+			for (const row of result.results)
+				for (const column of columns) {
+					const value = row[column];
+					if (typeof value === "string") keys.push(value);
+				}
+		}
+		return keys;
+	}
+
+	async listUserEmails(tenantId: string): Promise<string[]> {
+		const result = await this.db
+			.prepare(
+				"SELECT DISTINCT lower(email) AS email FROM users WHERE tenant_id = ?",
+			)
+			.bind(tenantId)
+			.all<{ email: string }>();
+		return result.results.map((row) => row.email);
+	}
+
+	async listUserEmailsOfOtherTenants(
+		tenantId: string,
+		emails: string[],
+	): Promise<string[]> {
+		const found: string[] = [];
+		for (const email of emails) {
+			const result = await this.db
+				.prepare(
+					"SELECT 1 AS found FROM users WHERE tenant_id <> ? AND lower(email) = ? LIMIT 1",
+				)
+				.bind(tenantId, email)
+				.all<{ found: number }>();
+			if (result.results.length > 0) found.push(email);
+		}
+		return found;
+	}
+
+	async deleteEmailVerifications(emails: string[]): Promise<void> {
+		for (const { table, column } of TENANT_EMAIL_KEYED_TABLES)
+			for (const email of emails)
+				await this.db
+					.prepare(`DELETE FROM ${table} WHERE lower(${column}) = ?`)
+					.bind(email)
+					.run();
+	}
+
+	async deleteAllRows(tenantId: string): Promise<void> {
+		for (const { table } of TENANT_LINKED_TABLES)
+			await this.db
+				.prepare(`DELETE FROM ${table} WHERE ${scopeOf(table)}`)
+				.bind(tenantId)
+				.run();
+		for (const table of TENANT_OWNED_DELETION_ORDER)
+			await this.db
+				.prepare(`DELETE FROM ${table} WHERE ${scopeOf(table)}`)
+				.bind(tenantId)
+				.run();
+	}
+}

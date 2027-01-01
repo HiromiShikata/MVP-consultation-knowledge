@@ -42,19 +42,19 @@ const contractAuditActions = (
 	isNewPaymentFailure: boolean,
 ): TenantAuditAction[] => {
 	const actions: TenantAuditAction[] = [];
-	if (isNewPaymentFailure) actions.push("contractPaymentFailed");
+	if (isNewPaymentFailure) actions.push("paymentFailed");
 	if (
 		(before.status === "awaitingPayment" || before.status === "ended") &&
 		after.status === "active"
 	)
-		actions.push("contractStart");
+		actions.push("contractSubscribe");
 	if (
 		(before.status !== "cancelScheduled" &&
 			after.status === "cancelScheduled") ||
 		(before.cancelRequestedAtIso === null &&
 			after.cancelRequestedAtIso !== null)
 	)
-		actions.push("contractCancel");
+		actions.push("contractCancelRequest");
 	if (
 		before.status !== "ended" &&
 		after.status !== "ended" &&
@@ -62,7 +62,7 @@ const contractAuditActions = (
 			(before.cancelRequestedAtIso !== null &&
 				after.cancelRequestedAtIso === null))
 	)
-		actions.push("contractWithdraw");
+		actions.push("contractCancelResume");
 	if (before.status !== "ended" && after.status === "ended")
 		actions.push("contractEnd");
 	return actions;
