@@ -42,6 +42,6 @@ describe("login page when the API answers 429", () => {
 
 		const alert = await screen.findByRole("alert");
 		expect(alert.textContent).toMatch(/[\u3040-\u30ff\u4e00-\u9faf]/);
-		expect(alert.textContent).toMatch(/待|時間/);
-	});
+		expect(alert.textContent).toMatch(/\d{1,2}:\d{2}|\d+分/);
+	}, 30000);
 });

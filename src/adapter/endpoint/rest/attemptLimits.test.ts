@@ -60,6 +60,19 @@ const IP_C = "203.0.113.30";
 const IP_D = "203.0.113.40";
 const IP_E = "203.0.113.50";
 
+const baseTableNames = new Set(
+	readdirSync(resolve(process.cwd(), "migrations"))
+		.filter((file) => file.endsWith(".sql") && !file.startsWith("0022_"))
+		.flatMap((file) =>
+			[
+				...readFileSync(
+					resolve(process.cwd(), "migrations", file),
+					"utf8",
+				).matchAll(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(\w+)/gi),
+			].map((match) => match[1]),
+		),
+);
+
 const standardPlan: PaidPlan = {
 	id: "standard",
 	monthlyAmountExcludingTaxYen: 1000,
@@ -605,6 +618,7 @@ describe("stored limit data", () => {
 			email: OWNER_EMAIL,
 		});
 		const app = flow.createApp(true);
+		const baseline = rowSnapshotOf(flow.raw);
 
 		for (let index = 0; index < 3; index++) {
 			await post(
@@ -617,6 +631,12 @@ describe("stored limit data", () => {
 		}
 
 		expect(flow.mails.length).toBeGreaterThan(0);
+		const rowsInNewTables = [...rowSnapshotOf(flow.raw)].filter(
+			(row) =>
+				!baseline.has(row) &&
+				!baseTableNames.has(row.slice(0, row.indexOf(":"))),
+		);
+		expect(rowsInNewTables.length).toBeGreaterThan(0);
 		expect(rowsContaining(flow.raw, IP_C)).toBe(0);
 	});
 
