@@ -41,6 +41,7 @@ export const TENANT_AUDIT_ACTIONS = [
 	"paymentFailed",
 	"dataExportRequest",
 	"identityProviderUpdate",
+	"signIn",
 	"twoFactorEnable",
 	"twoFactorDisable",
 	"tenantDataPurge",

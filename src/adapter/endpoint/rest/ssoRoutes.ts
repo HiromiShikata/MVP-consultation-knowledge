@@ -63,7 +63,7 @@ export function createSsoRoutes(deps: SsoRouteDeps) {
 	};
 
 	const sessionCookie = (url: string, token: string) =>
-		`facilitator_session=${token}; HttpOnly;${new URL(url).protocol === "https:" ? " Secure;" : ""} SameSite=Lax; Path=/`;
+		`knowledge_session=${token}; HttpOnly;${new URL(url).protocol === "https:" ? " Secure;" : ""} SameSite=Lax; Path=/`;
 
 	const landingAfterLogin = async (
 		context: Context,

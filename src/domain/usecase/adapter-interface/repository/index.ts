@@ -52,3 +52,36 @@ export interface TenantRepository {
 export interface Clock {
 	nowIso(): string;
 }
+
+export interface ObjectStorage {
+	put(
+		key: string,
+		body: ArrayBuffer | ReadableStream,
+		contentType: string,
+	): Promise<{ sizeBytes: number }>;
+	get(
+		key: string,
+		range: { offset: number; length: number | null } | null,
+	): Promise<{
+		body: ReadableStream;
+		contentType: string;
+		sizeBytes: number;
+	} | null>;
+	delete(key: string): Promise<void>;
+	createMultipartUpload(
+		key: string,
+		contentType: string,
+	): Promise<{ uploadId: string }>;
+	uploadPart(
+		key: string,
+		uploadId: string,
+		partNumber: number,
+		body: ArrayBuffer,
+	): Promise<{ etag: string } | null>;
+	completeMultipartUpload(
+		key: string,
+		uploadId: string,
+		parts: { partNumber: number; etag: string }[],
+	): Promise<{ sizeBytes: number } | null>;
+	abortMultipartUpload(key: string, uploadId: string): Promise<void>;
+}

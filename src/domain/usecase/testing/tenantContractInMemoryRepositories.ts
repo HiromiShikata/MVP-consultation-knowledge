@@ -2,14 +2,19 @@ import type { TenantCheckoutSession } from "../../entity/TenantCheckoutSession";
 import type { TenantContract } from "../../entity/TenantContract";
 import type { TenantPayment } from "../../entity/TenantPayment";
 import type { TenantStripeEventRecord } from "../../entity/TenantStripeEvent";
-import type { TenantMeetingMinuteReservation } from "../../entity/TenantMeetingMinuteReservation";
-import type { TenantUsage } from "../../entity/TenantUsage";
+import type {
+	TenantMonthlyUsage,
+	TenantMonthlyUsageIncrement,
+	UtcMonth,
+} from "../../entity/TenantMonthlyUsage";
 import type { TenantCheckoutSessionRepository } from "../adapter-interface/repository/TenantCheckoutSessionRepository";
 import type { TenantContractRepository } from "../adapter-interface/repository/TenantContractRepository";
 import type { TenantPaymentRepository } from "../adapter-interface/repository/TenantPaymentRepository";
 import type { TenantStripeEventRepository } from "../adapter-interface/repository/TenantStripeEventRepository";
-import type { TenantMeetingMinuteReservationRepository } from "../adapter-interface/repository/TenantMeetingMinuteReservationRepository";
-import type { TenantUsageRepository } from "../adapter-interface/repository/TenantUsageRepository";
+import type {
+	TenantMonthlyUsageAddResult,
+	TenantMonthlyUsageRepository,
+} from "../adapter-interface/repository/TenantMonthlyUsageRepository";
 
 export class InMemoryTenantContractRepository
 	implements TenantContractRepository
@@ -126,24 +131,48 @@ export class InMemoryTenantPaymentRepository
 	}
 }
 
-export class InMemoryTenantUsageRepository implements TenantUsageRepository {
-	readonly rows: TenantUsage[] = [];
-	async add(usage: TenantUsage) {
-		const exists = this.rows.some(
-			(row) =>
-				row.tenantId === usage.tenantId &&
-				row.periodStartIso === usage.periodStartIso &&
-				row.meetingId === usage.meetingId,
+export class InMemoryTenantMonthlyUsageRepository
+	implements TenantMonthlyUsageRepository
+{
+	readonly rows: TenantMonthlyUsage[] = [];
+	async findByTenantAndMonth(tenantId: string, utcMonth: UtcMonth) {
+		return (
+			this.rows.find(
+				(row) => row.tenantId === tenantId && row.utcMonth === utcMonth,
+			) ?? null
 		);
-		if (exists) return false;
-		this.rows.push(usage);
-		return true;
 	}
-	async listByPeriod(tenantId: string, periodStartIso: string) {
-		return this.rows.filter(
+	async addWithinLimit(
+		increment: TenantMonthlyUsageIncrement,
+	): Promise<TenantMonthlyUsageAddResult> {
+		const current = (await this.findByTenantAndMonth(
+			increment.tenantId,
+			increment.utcMonth,
+		)) ?? {
+			tenantId: increment.tenantId,
+			utcMonth: increment.utcMonth,
+			recordingSeconds: 0,
+			questionCount: 0,
+		};
+		const next = {
+			...current,
+			recordingSeconds:
+				current.recordingSeconds + increment.recordingSecondsDelta,
+			questionCount: current.questionCount + increment.questionCountDelta,
+		};
+		if (
+			next.recordingSeconds > increment.limit.recordingSeconds ||
+			next.questionCount > increment.limit.questionCount
+		)
+			return { outcome: "limitExceeded" };
+		const index = this.rows.findIndex(
 			(row) =>
-				row.tenantId === tenantId && row.periodStartIso === periodStartIso,
+				row.tenantId === increment.tenantId &&
+				row.utcMonth === increment.utcMonth,
 		);
+		if (index === -1) this.rows.push(next);
+		else this.rows[index] = next;
+		return { outcome: "added", usage: next };
 	}
 }
 
@@ -158,55 +187,5 @@ export class InMemoryTenantStripeEventRepository
 		if (this.rows.has(record.eventId)) return false;
 		this.rows.set(record.eventId, record);
 		return true;
-	}
-}
-
-export class InMemoryTenantMeetingMinuteReservationRepository
-	implements TenantMeetingMinuteReservationRepository
-{
-	readonly rows: TenantMeetingMinuteReservation[] = [];
-	constructor(private readonly usages: TenantUsageRepository) {}
-	async reserve(
-		reservation: TenantMeetingMinuteReservation,
-		includedMinutes: number,
-		nowIso: string,
-	) {
-		const usedMinutes = (
-			await this.usages.listByPeriod(
-				reservation.tenantId,
-				reservation.periodStartIso,
-			)
-		).reduce((total, usage) => total + usage.usedMinutes, 0);
-		const reservedByOthers = this.rows
-			.filter(
-				(row) =>
-					row.tenantId === reservation.tenantId &&
-					row.periodStartIso === reservation.periodStartIso &&
-					row.meetingId !== reservation.meetingId &&
-					row.expiresAtIso > nowIso,
-			)
-			.reduce((total, row) => total + row.reservedMinutes, 0);
-		if (usedMinutes + reservedByOthers >= includedMinutes) return false;
-		const index = this.rows.findIndex(
-			(row) =>
-				row.tenantId === reservation.tenantId &&
-				row.periodStartIso === reservation.periodStartIso &&
-				row.meetingId === reservation.meetingId,
-		);
-		if (index === -1) this.rows.push({ ...reservation });
-		else this.rows[index] = { ...reservation };
-		return true;
-	}
-	async release(meetingId: string) {
-		for (let index = this.rows.length - 1; index >= 0; index--)
-			if (this.rows[index]?.meetingId === meetingId) this.rows.splice(index, 1);
-	}
-	async listByPeriod(tenantId: string, periodStartIso: string) {
-		return this.rows
-			.filter(
-				(row) =>
-					row.tenantId === tenantId && row.periodStartIso === periodStartIso,
-			)
-			.map((row) => ({ ...row }));
 	}
 }

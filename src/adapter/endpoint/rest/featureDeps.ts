@@ -17,8 +17,7 @@ import type { TenantSignOnRequestRepository } from "../../../domain/usecase/adap
 import type { TenantSignUpWriter } from "../../../domain/usecase/adapter-interface/repository/TenantSignUpWriter";
 import type { TenantCheckoutSessionRepository } from "../../../domain/usecase/adapter-interface/repository/TenantCheckoutSessionRepository";
 import type { TenantStripeEventRepository } from "../../../domain/usecase/adapter-interface/repository/TenantStripeEventRepository";
-import type { TenantMeetingMinuteReservationRepository } from "../../../domain/usecase/adapter-interface/repository/TenantMeetingMinuteReservationRepository";
-import type { TenantUsageRepository } from "../../../domain/usecase/adapter-interface/repository/TenantUsageRepository";
+import type { TenantMonthlyUsageRepository } from "../../../domain/usecase/adapter-interface/repository/TenantMonthlyUsageRepository";
 import type { TermsDocumentVersionRepository } from "../../../domain/usecase/adapter-interface/repository/TermsDocumentVersionRepository";
 import type { UsedSamlAssertionRepository } from "../../../domain/usecase/adapter-interface/repository/UsedSamlAssertionRepository";
 import type { UserEmailVerificationRepository } from "../../../domain/usecase/adapter-interface/repository/UserEmailVerificationRepository";
@@ -55,15 +54,14 @@ export type PaidSignUpDeps = {
 	};
 };
 
-export type FacilitatorCoreDeps = {
+export type KnowledgeCoreDeps = {
 	contracts: TenantContractRepository;
-	usages: TenantUsageRepository;
-	meetingMinuteReservations: TenantMeetingMinuteReservationRepository;
+	monthlyUsages: TenantMonthlyUsageRepository;
 	plans: Plan[];
 	secretKey?: CryptoKey;
 };
 
-export type FacilitatorPaidDeps = {
+export type KnowledgePaidDeps = {
 	invitedOnly?: boolean;
 	identity: {
 		identityProviders: TenantIdentityProviderRepository;
@@ -106,14 +104,12 @@ export type FacilitatorPaidDeps = {
 	};
 };
 
-export type FacilitatorExtraDeps = FacilitatorCoreDeps &
-	Partial<FacilitatorPaidDeps>;
+export type KnowledgeExtraDeps = KnowledgeCoreDeps & Partial<KnowledgePaidDeps>;
 
-export type FacilitatorPaidExtraDeps = FacilitatorCoreDeps &
-	FacilitatorPaidDeps;
+export type KnowledgePaidExtraDeps = KnowledgeCoreDeps & KnowledgePaidDeps;
 
 export function paidDepsOf(
-	extra: FacilitatorExtraDeps,
-): FacilitatorPaidExtraDeps | null {
-	return extra.paidSignUp != null ? (extra as FacilitatorPaidExtraDeps) : null;
+	extra: KnowledgeExtraDeps,
+): KnowledgePaidExtraDeps | null {
+	return extra.paidSignUp != null ? (extra as KnowledgePaidExtraDeps) : null;
 }

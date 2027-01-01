@@ -317,7 +317,7 @@ describe("OpenID Connect sign-on routes", () => {
 			`${origin}/a/meetings?q=&status=&organization=`,
 		);
 		const cookie = response.headers.get("set-cookie") ?? "";
-		expect(cookie).toContain("facilitator_session=session-1");
+		expect(cookie).toContain("knowledge_session=session-1");
 		expect(cookie).toContain("HttpOnly");
 		expect(cookie).toContain("SameSite=Lax");
 		expect(cookie).toContain("Path=/");
@@ -483,7 +483,7 @@ describe("SAML sign-on routes", () => {
 			`${origin}/a/meetings?q=&status=&organization=`,
 		);
 		expect(response.headers.get("set-cookie")).toContain(
-			"facilitator_session=session-1",
+			"knowledge_session=session-1",
 		);
 		expect(samlGateway.verifyCalls[0]).toMatchObject({
 			identityProviderEntityId: samlEntityId,

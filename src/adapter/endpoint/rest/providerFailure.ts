@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { Clock } from "../../../domain/usecase/adapter-interface/repository";
 import { OperatorErrorNotify } from "../../../domain/usecase/OperatorErrorNotify";
-import type { FacilitatorPaidDeps } from "./featureDeps";
+import type { KnowledgePaidDeps } from "./featureDeps";
 
 export type ReportProviderFailure = (
 	context: Context,
@@ -29,7 +29,7 @@ export const reportFailureTo = async (
 
 export const operatorProviderFailureReporter =
 	(
-		operatorErrors: FacilitatorPaidDeps["operatorErrors"],
+		operatorErrors: KnowledgePaidDeps["operatorErrors"],
 		clock: Clock,
 	): ReportProviderFailure =>
 	(context, error) =>

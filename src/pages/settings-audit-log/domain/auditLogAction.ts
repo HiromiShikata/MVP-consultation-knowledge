@@ -40,6 +40,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 	twoFactorEnable: "二要素認証を設定",
 	twoFactorDisable: "二要素認証を解除",
 	tenantDataPurge: "契約終了後のデータを削除",
+	signIn: "サインイン",
 };
 
 const AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
