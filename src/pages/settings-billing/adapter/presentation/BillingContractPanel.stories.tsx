@@ -10,8 +10,13 @@ const contract: BillingContract = {
 	deletionScheduledAtIso: null,
 	monthlyAmountIncludingTaxYen: 1100,
 	monthlyAmountExcludingTaxYen: 1000,
-	usage: { recordingSeconds: 73440, questionCount: 38 },
-	limit: { recordingMinutes: 1800, questionCount: 100 },
+	usage: {
+		utcMonth: "2026-12",
+		recordingSeconds: 73440,
+		recordingLimitSeconds: 108000,
+		questionCount: 38,
+		questionLimitCount: 100,
+	},
 };
 
 const shared = {

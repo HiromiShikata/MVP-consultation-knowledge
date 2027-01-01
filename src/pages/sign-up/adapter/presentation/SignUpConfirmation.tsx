@@ -31,12 +31,12 @@ export type SignUpConfirmationProps = {
 function contractRows(plan: SignUpPlan) {
 	return [
 		{
-			label: "役務の内容と分量",
-			value: `会議ファシリテーション・${plan.includedMeetingMinutes / 60} 時間 / 月、ユーザー数の上限なし`,
+			label: "分量",
+			value: `録音 ${plan.monthlyRecordingMinutes / 60} 時間 / 月、質問 ${plan.monthlyQuestionCount} 回 / 月、利用者数の上限なし`,
 		},
 		{
-			label: "料金",
-			value: `税込 ${formatSignUpYen(plan.monthlyAmountIncludingTaxYen)}、税抜価格 ${formatSignUpYen(plan.monthlyAmountExcludingTaxYen)}`,
+			label: "税込の総額",
+			value: `${formatSignUpYen(plan.monthlyAmountIncludingTaxYen)}（税抜 ${formatSignUpYen(plan.monthlyAmountExcludingTaxYen)}、消費税 ${formatSignUpYen(plan.monthlyAmountIncludingTaxYen - plan.monthlyAmountExcludingTaxYen)}）`,
 		},
 		{ label: "支払いの時期", value: "申込み時と毎月の更新日に前払い" },
 		{ label: "支払いの方法", value: "クレジットカード、Stripe" },

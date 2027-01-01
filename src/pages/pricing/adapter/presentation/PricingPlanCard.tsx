@@ -33,8 +33,12 @@ export default function PricingPlanCard({
 			<LabelValueList
 				items={[
 					{
-						label: "会議時間",
-						value: formatHours(plan.includedMeetingMinutes),
+						label: "録音時間",
+						value: formatHours(plan.monthlyRecordingMinutes),
+					},
+					{
+						label: "質問回数",
+						value: `${plan.monthlyQuestionCount.toLocaleString("ja-JP")} 回/月`,
 					},
 					{ label: "ユーザー数", value: "上限なし" },
 					{
