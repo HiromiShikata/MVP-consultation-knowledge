@@ -38,6 +38,7 @@ const paidExtraWith = async (options: {
 			SES_REGION: "ap-northeast-1",
 			SES_ACCESS_KEY_ID: "test-access-key-id",
 			SES_SECRET_ACCESS_KEY: "test-secret-access-key",
+			AI_DAILY_NEURON_LIMIT: "100",
 			MAIL_FROM_ADDRESS: "noreply@example.com",
 			OPERATOR_EMAIL: "operator@example.com",
 			PAID_SIGN_UP_ENABLED: "true",

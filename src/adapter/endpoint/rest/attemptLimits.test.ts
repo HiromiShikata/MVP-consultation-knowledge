@@ -409,23 +409,56 @@ describe("paid sign-up off: characterization of login, sign-up email and passwor
 });
 
 describe("login failure limit per email address and client IP", () => {
-	it("after 5 failures for an email and IP pair, the next login gets 429 and the correct password is refused too", async () => {
+	it("9 wrong passwords for an email and IP pair leave the next correct login accepted", async () => {
 		const flow = await createFlow();
 		await flow.signUpTenant({
-			tenantId: "tenant-c1",
-			userId: "user-c1",
+			tenantId: "tenant-c1a",
+			userId: "user-c1a",
 			email: OWNER_EMAIL,
 		});
 		const app = flow.createApp(true);
 
-		for (let attempt = 0; attempt < 5; attempt++)
+		for (let attempt = 0; attempt < 9; attempt++)
+			expect(
+				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
+			).toBe(401);
+		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
+	});
+
+	it("after 10 wrong passwords for an email and IP pair, a correct login gets 429 with Retry-After and retryAt", async () => {
+		const flow = await createFlow();
+		await flow.signUpTenant({
+			tenantId: "tenant-c1b",
+			userId: "user-c1b",
+			email: OWNER_EMAIL,
+		});
+		const app = flow.createApp(true);
+
+		for (let attempt = 0; attempt < 10; attempt++)
+			expect(
+				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
+			).toBe(401);
+		const blocked = await login(app, OWNER_EMAIL, PASSWORD, IP_A);
+		expect(blocked.status).toBe(429);
+		await expectRetryHeaders(blocked, flow.clock.nowIso());
+	});
+
+	it("after 10 wrong passwords for an email and IP pair, a wrong password also gets 429", async () => {
+		const flow = await createFlow();
+		await flow.signUpTenant({
+			tenantId: "tenant-c1c",
+			userId: "user-c1c",
+			email: OWNER_EMAIL,
+		});
+		const app = flow.createApp(true);
+
+		for (let attempt = 0; attempt < 10; attempt++)
 			expect(
 				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
 			).toBe(401);
 		expect((await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status).toBe(
 			429,
 		);
-		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(429);
 	});
 
 	it("a successful login clears the failure count of the same email and IP pair", async () => {
@@ -437,17 +470,17 @@ describe("login failure limit per email address and client IP", () => {
 		});
 		const app = flow.createApp(true);
 
-		for (let attempt = 0; attempt < 4; attempt++)
+		for (let attempt = 0; attempt < 9; attempt++)
 			await login(app, OWNER_EMAIL, "wrong-password", IP_A);
 		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
 
-		for (let attempt = 0; attempt < 4; attempt++)
+		for (let attempt = 0; attempt < 9; attempt++)
 			expect(
 				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
 			).toBe(401);
 		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
 
-		for (let attempt = 0; attempt < 5; attempt++)
+		for (let attempt = 0; attempt < 10; attempt++)
 			expect(
 				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
 			).toBe(401);
@@ -463,7 +496,7 @@ describe("login failure limit per email address and client IP", () => {
 		});
 		const app = flow.createApp(true);
 
-		for (let attempt = 0; attempt < 5; attempt++)
+		for (let attempt = 0; attempt < 10; attempt++)
 			await login(app, OWNER_EMAIL, "wrong-password", IP_A);
 		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(429);
 		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_B)).status).toBe(200);
@@ -478,15 +511,14 @@ describe("login failure limit per email address and client IP", () => {
 		});
 		const app = flow.createApp(true);
 
-		const beforeGhost = await login(app, GHOST_EMAIL, "wrong-password", IP_A);
-		const beforeWrong = await login(app, OWNER_EMAIL, "wrong-password", IP_A);
-		expect(beforeGhost.status).toBe(beforeWrong.status);
-		expect(await beforeGhost.json()).toEqual(await beforeWrong.json());
-
-		for (let attempt = 0; attempt < 4; attempt++) {
-			await login(app, GHOST_EMAIL, "wrong-password", IP_A);
-			await login(app, OWNER_EMAIL, "wrong-password", IP_A);
+		for (let attempt = 0; attempt < 10; attempt++) {
+			const ghost = await login(app, GHOST_EMAIL, "wrong-password", IP_A);
+			const wrong = await login(app, OWNER_EMAIL, "wrong-password", IP_A);
+			expect(ghost.status).toBe(401);
+			expect(wrong.status).toBe(401);
+			expect(await ghost.json()).toEqual(await wrong.json());
 		}
+
 		const afterGhost = await login(app, GHOST_EMAIL, "wrong-password", IP_A);
 		const afterWrong = await login(app, OWNER_EMAIL, "wrong-password", IP_A);
 		expect(afterGhost.status).toBe(429);
@@ -563,7 +595,7 @@ describe("sign-up verification and password reset mail limit per client IP", () 
 		});
 		const app = flow.createApp(true);
 
-		for (let attempt = 0; attempt < 5; attempt++)
+		for (let attempt = 0; attempt < 10; attempt++)
 			await login(app, OWNER_EMAIL, "wrong-password", IP_D);
 		const loginBlocked = await login(app, OWNER_EMAIL, PASSWORD, IP_D);
 		expect(loginBlocked.status).toBe(429);
