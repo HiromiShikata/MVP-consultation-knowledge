@@ -160,6 +160,27 @@ describe("productionEnvironmentFindings", () => {
 		);
 	});
 
+	it("requires AI_DAILY_NEURON_LIMIT only while paid sign-up is on", () => {
+		const { AI_DAILY_NEURON_LIMIT: _limit, ...withoutLimit } = deployVariables;
+		const onFindings = productionEnvironmentFindings({
+			secretNames: [...paidSecrets, "SECRET_ENCRYPTION_KEY"],
+			deployVariables: withoutLimit,
+			bindingNames,
+			customDomain,
+		});
+		expect(onFindings.missing).toEqual(["AI_DAILY_NEURON_LIMIT"]);
+		const offFindings = productionEnvironmentFindings({
+			secretNames: ["SECRET_ENCRYPTION_KEY"],
+			deployVariables: {
+				...withoutLimit,
+				PAID_SIGN_UP_ENABLED: "false",
+			},
+			bindingNames,
+			customDomain,
+		});
+		expect(offFindings.missing).not.toContain("AI_DAILY_NEURON_LIMIT");
+	});
+
 	it("requires the invited list when the switch is invited", () => {
 		const findings = productionEnvironmentFindings({
 			secretNames: [...paidSecrets],

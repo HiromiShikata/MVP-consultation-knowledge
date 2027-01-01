@@ -33,7 +33,9 @@ export const requiredDeployVariableNames = Object.freeze([
 	"PAID_PLAN_STRIPE_PRICE_ID",
 	"PAID_PLAN_STRIPE_TAX_RATE_ID",
 ]);
-export const paidSignUpRequiredDeployVariableNames = Object.freeze([]);
+export const paidSignUpRequiredDeployVariableNames = Object.freeze([
+	"AI_DAILY_NEURON_LIMIT",
+]);
 export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
 ]);
