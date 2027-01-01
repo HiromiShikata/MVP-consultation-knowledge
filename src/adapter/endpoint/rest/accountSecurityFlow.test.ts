@@ -46,6 +46,7 @@ import { D1UserPasswordResetRepository } from "../../repository/d1/D1UserPasswor
 import { D1UserRepository } from "../../repository/d1/D1UserRepository";
 import { D1UserRoleGrantRepository } from "../../repository/d1/D1UserRoleGrantRepository";
 import { D1UserTwoFactorAuthenticationRepository } from "../../repository/d1/D1UserTwoFactorAuthenticationRepository";
+import { D1AttemptLimitRepository } from "../../repository/d1/D1AttemptLimitRepository";
 import { D1UserTwoFactorDisableAttemptRepository } from "../../repository/d1/D1UserTwoFactorDisableAttemptRepository";
 import { D1UserEmailVerificationRepository } from "../../repository/d1/D1UserEmailVerificationRepository";
 import { D1UserTermsDocumentVersionRepository } from "../../repository/d1/D1UserTermsDocumentVersionRepository";
@@ -115,6 +116,7 @@ const createFlow = async () => {
 		monthlyUsages: new D1TenantMonthlyUsageRepository(db),
 		plans: [standardPlan],
 		hashCode: async (value) => `hashcode:${value}`,
+		attemptLimits: new D1AttemptLimitRepository(db),
 		secretKey,
 		identity: {
 			identityProviders: new D1TenantIdentityProviderRepository(db),
