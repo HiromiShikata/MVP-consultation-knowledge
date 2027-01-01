@@ -4,9 +4,7 @@ import {
 	isPaidSignUpInvitedEmailAllowed,
 	readPaidPlans,
 	readPaidSignUpConfig,
-	type PaidPlan,
 } from "../../config/paidSignUpConfig";
-import type { Plan } from "../../../domain/entity/Plan";
 import {
 	alwaysRequiredEnvironmentNames,
 	paidSignUpInvitedSecretName,
@@ -97,6 +95,7 @@ const mailAndKeyNames = [
 	"SES_ACCESS_KEY_ID",
 	"SES_SECRET_ACCESS_KEY",
 	"MAIL_FROM_ADDRESS",
+	"APP_BASE_URL",
 ] as const satisfies readonly ExtraEnvironmentName[];
 
 const presentValueOf = (
@@ -154,16 +153,6 @@ const sesMailSenderOf = (
 		now: () => now,
 	});
 
-const planOf = (plan: PaidPlan): Plan => ({
-	id: plan.id,
-	monthlyAmountExcludingTaxYen: plan.monthlyAmountExcludingTaxYen,
-	monthlyAmountIncludingTaxYen: plan.monthlyAmountIncludingTaxYen,
-	includedRecordingMinutes: plan.monthlyRecordingMinutes,
-	billingPeriod: plan.billingPeriod,
-	stripePriceId: plan.stripePriceId,
-	stripeTaxRateId: plan.stripeTaxRateId,
-});
-
 const coreDepsOf = (
 	env: KnowledgeWorkerEnvironment,
 	db: D1RepositoryDatabase,
@@ -178,7 +167,7 @@ const coreDepsOf = (
 			typeof D1TenantMonthlyUsageRepository
 		>[0],
 	),
-	plans: readPaidPlans(env).map(planOf),
+	plans: readPaidPlans(env),
 	secretKey,
 });
 
@@ -186,6 +175,7 @@ const accountSecurityOf = (
 	db: D1RepositoryDatabase,
 	mailSender: SesMailSender,
 	secretKey: CryptoKey,
+	appBaseUrl: string,
 ): KnowledgePaidDeps["accountSecurity"] => ({
 	sessionRevocations: new D1SessionRepository(db),
 	passwordResets: new D1UserPasswordResetRepository(db),
@@ -197,6 +187,7 @@ const accountSecurityOf = (
 	verifyPassword,
 	hashPassword,
 	newResetCode: sixDigitCode,
+	appBaseUrl,
 	newBackupCode: () => randomBase64UrlToken(8),
 	newTotpSecret: () => crypto.getRandomValues(new Uint8Array(20)),
 	twoFactorDisableAttempts: new D1UserTwoFactorDisableAttemptRepository(db),
@@ -232,6 +223,7 @@ export async function createKnowledgeExtraDeps(
 				db,
 				sesMailSenderOf(env, now),
 				secretKey,
+				requiredValueOf(env, "APP_BASE_URL"),
 			),
 		};
 	}
@@ -309,7 +301,12 @@ export async function createKnowledgeExtraDeps(
 			randomToken: () => randomBase64UrlToken(32),
 			pkceChallenge: pkceS256Challenge,
 		},
-		accountSecurity: accountSecurityOf(db, mailSender, secretKey),
+		accountSecurity: accountSecurityOf(
+			db,
+			mailSender,
+			secretKey,
+			paid.appBaseUrl,
+		),
 		hashCode,
 		paidSignUp,
 		audit: {

@@ -84,6 +84,7 @@ export type KnowledgePaidDeps = {
 		verifyPassword: (value: string, hashed: string) => Promise<boolean>;
 		hashPassword: (value: string) => Promise<string>;
 		newResetCode: () => string;
+		appBaseUrl: string;
 		newBackupCode: () => string;
 		newTotpSecret: () => Uint8Array;
 		twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;

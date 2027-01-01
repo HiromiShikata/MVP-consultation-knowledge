@@ -191,6 +191,34 @@ describe("TenantSignUpCreate", () => {
 		expect(written).toHaveLength(0);
 	});
 
+	test("refuses a confirmed sign-up that is more than 24 hours old and creates nothing", async () => {
+		const { deps, written, started, savedVerifications } = createDeps({
+			verification: verifiedUnsignedUp({
+				usedAtIso: "2026-12-30T23:59:59.999Z",
+			}),
+		});
+
+		const result = await TenantSignUpCreate(deps, signUpInput());
+
+		expect(result).toEqual({ ok: false, reason: "emailNotVerified" });
+		expect(written).toHaveLength(0);
+		expect(started).toHaveLength(0);
+		expect(savedVerifications).toHaveLength(0);
+	});
+
+	test("accepts a confirmed sign-up exactly 24 hours after the confirmation", async () => {
+		const { deps, written } = createDeps({
+			verification: verifiedUnsignedUp({
+				usedAtIso: "2026-12-31T00:00:00.000Z",
+			}),
+		});
+
+		const result = await TenantSignUpCreate(deps, signUpInput());
+
+		expect(result.ok).toBe(true);
+		expect(written).toHaveLength(1);
+	});
+
 	test.each([
 		{
 			name: "a password of 7 characters",

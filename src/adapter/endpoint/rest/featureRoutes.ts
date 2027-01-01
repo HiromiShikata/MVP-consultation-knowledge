@@ -91,6 +91,7 @@ export function mountFeatureRoutes(
 				secretKey: security.secretKey,
 				issuer: security.issuer,
 				newResetCode: security.newResetCode,
+				appBaseUrl: security.appBaseUrl,
 				newBackupCode: security.newBackupCode,
 				newTotpSecret: security.newTotpSecret,
 				requireAuth: auth.requireAuth,
@@ -111,6 +112,7 @@ export function mountFeatureRoutes(
 				hashToken: deps.hashToken,
 				newSessionToken: deps.newSessionToken,
 				secretKey: security.secretKey,
+				twoFactorAttempts: security.twoFactorDisableAttempts,
 				isSuperAdmin: auth.userIsSuperAdmin,
 			}),
 		);

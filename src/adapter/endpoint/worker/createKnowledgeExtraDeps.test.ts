@@ -26,6 +26,7 @@ const mailAndKeyEnv = () => ({
 	SES_ACCESS_KEY_ID: "test-access-key-id",
 	SES_SECRET_ACCESS_KEY: "test-secret-access-key",
 	MAIL_FROM_ADDRESS: "noreply@example.com",
+	APP_BASE_URL: "https://knowledge.example.com",
 });
 
 const paidEnv = (): KnowledgeWorkerEnvironment => ({

@@ -12,17 +12,22 @@ import { TermsCurrentVersionsFind } from "./TermsCurrentVersionsFind";
 type Undo = () => Promise<void>;
 
 const MIN_PASSWORD_LENGTH = 8;
+const SIGN_UP_AFTER_CONFIRMATION_MS = 24 * 60 * 60 * 1000;
 
 function isVerifiedAndUnsignedUp(
 	verification: UserEmailVerification | null,
 	userEmailVerificationId: string,
+	nowIso: string,
 ): verification is UserEmailVerification {
 	return (
 		verification !== null &&
 		verification.id === userEmailVerificationId &&
 		verification.usedAtIso !== null &&
 		verification.signedUpAtIso === null &&
-		Date.parse(verification.usedAtIso) < Date.parse(verification.expiresAtIso)
+		Date.parse(verification.usedAtIso) <
+			Date.parse(verification.expiresAtIso) &&
+		Date.parse(nowIso) - Date.parse(verification.usedAtIso) <=
+			SIGN_UP_AFTER_CONFIRMATION_MS
 	);
 }
 
@@ -67,7 +72,13 @@ export async function TenantSignUpCreate(
 ) {
 	const nowIso = deps.clock.nowIso();
 	const verification = await deps.verifications.findLatestByEmail(input.email);
-	if (!isVerifiedAndUnsignedUp(verification, input.userEmailVerificationId))
+	if (
+		!isVerifiedAndUnsignedUp(
+			verification,
+			input.userEmailVerificationId,
+			nowIso,
+		)
+	)
 		return { ok: false as const, reason: "emailNotVerified" as const };
 	if (input.password.length < MIN_PASSWORD_LENGTH)
 		return { ok: false as const, reason: "passwordTooShort" as const };

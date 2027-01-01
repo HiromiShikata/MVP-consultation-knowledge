@@ -64,6 +64,7 @@ export const ERROR_STATUS: Record<string, ContentfulStatusCode> = {
 	invitationNotFound: 404,
 	invalidEmail: 422,
 	emailAlreadyRegistered: 409,
+	twoFactorDisableLocked: 429,
 };
 
 export type PublicUser = Pick<
