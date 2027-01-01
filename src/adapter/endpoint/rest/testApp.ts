@@ -16,6 +16,7 @@ import {
 import { InMemoryTenantAuditLogRepository } from "../../../domain/usecase/testDoubles";
 import { InMemoryReferenceDocumentRepository } from "../../../domain/usecase/referenceDocumentTestDoubles";
 import { FixtureConsultationAi } from "../../ai/FixtureConsultationAi";
+import type { LoginRateLimits } from "./loginRateLimit";
 import { createKnowledgeApp } from "./createKnowledgeApp";
 import type { AppDeps } from "./createKnowledgeApp";
 
@@ -108,6 +109,7 @@ export type TestAppOverrides = {
 	organizations?: Organization[];
 	invitations?: Invitation[];
 	auditLogs?: AppDeps["auditLogs"];
+	loginRateLimits?: LoginRateLimits;
 };
 
 export function makeApp(overrides: TestAppOverrides = {}) {
@@ -134,6 +136,7 @@ export function makeApp(overrides: TestAppOverrides = {}) {
 		consultation: {},
 		consultationRepositories: {},
 		ai: new FixtureConsultationAi(),
+		loginRateLimits: overrides.loginRateLimits ?? { disabledForLocalDevelopment: true },
 		clock: { nowIso: () => "2026-12-28T00:00:00.000Z" },
 		newSessionToken: () => "session-token",
 		newInvitationToken: () => "invitation-token",
