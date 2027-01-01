@@ -173,9 +173,7 @@ describe("AI_DAILY_NEURON_LIMIT in createKnowledgeExtraDeps", () => {
 				now,
 			).catch((reason: unknown) => reason);
 			expect(error).toBeInstanceOf(Error);
-			expect((error as Error).message).toContain(
-				"AI_DAILY_NEURON_LIMIT is missing",
-			);
+			expect((error as Error).message).toContain("AI_DAILY_NEURON_LIMIT");
 		},
 	);
 

@@ -8,9 +8,11 @@ import {
 import {
 	alwaysRequiredEnvironmentNames,
 	paidSignUpInvitedSecretName,
+	paidSignUpRequiredAiEnvironmentNames,
 	paidSignUpRequiredEnvironmentNames,
 } from "../../../../scripts/required-worker-environment.mjs";
 import { DAILY_NEURON_LIMIT } from "../../ai/workersAiNeuronBudget";
+import { NeuronLimitRefusalNotify } from "../../../domain/usecase/NeuronLimitRefusalNotify";
 import { StripePaymentGateway } from "../../gateway/StripePaymentGateway";
 import { createAesGcmSecretCipher } from "../../identity/AesGcmSecretCipher";
 import { createCodeHmacHasher } from "../../identity/codeHmac";
@@ -22,6 +24,7 @@ import {
 import { createOpenIdConnectGateway } from "../../identity/OpenIdConnectHttp";
 import { SesMailSender } from "../../mail/SesMailSender";
 import type { D1RepositoryDatabase } from "../../repository/d1/D1RepositoryDatabase";
+import { D1NeuronLimitNoticeRepository } from "../../repository/d1/D1NeuronLimitNoticeRepository";
 import { D1OperatorErrorStateRepository } from "../../repository/d1/D1OperatorErrorStateRepository";
 import { D1SessionRepository } from "../../repository/d1/D1SessionRepository";
 import { D1TenantAuditLogRepository } from "../../repository/d1/D1TenantAuditLogRepository";
@@ -122,6 +125,30 @@ export function dailyNeuronLimitOf(env: {
 	return Number(value);
 }
 
+/** Sends the operator at most one AI daily-limit notice per UTC day; only while paid sign-up is on. */
+export async function notifyNeuronLimitRefusal(
+	env: KnowledgeWorkerEnvironment,
+	now: Date,
+): Promise<void> {
+	const paidSignUpEnabled = paidSwitchIsOn(
+		presentValueOf(env, "PAID_SIGN_UP_ENABLED"),
+	);
+	if (!paidSignUpEnabled) return;
+	try {
+		await NeuronLimitRefusalNotify({
+			paidSignUpEnabled,
+			operatorEmail: requiredValueOf(env, "OPERATOR_EMAIL"),
+			occurredAt: now.toISOString(),
+			noticeStates: new D1NeuronLimitNoticeRepository(
+				env.DB as unknown as D1RepositoryDatabase,
+			),
+			mailSender: sesMailSenderOf(env, now),
+		});
+	} catch (error) {
+		console.error("AI daily limit operator notice failed", error);
+	}
+}
+
 const importSecretEncryptionKey = (value: string): Promise<CryptoKey> =>
 	crypto.subtle.importKey(
 		"raw",
@@ -198,6 +225,7 @@ export async function createKnowledgeExtraDeps(
 	const requiredNames: readonly ExtraEnvironmentName[] = [
 		...alwaysRequiredEnvironmentNames,
 		...paidSignUpRequiredEnvironmentNames,
+		...paidSignUpRequiredAiEnvironmentNames,
 		...(switchValue === "invited" ? [paidSignUpInvitedSecretName] : []),
 	] as readonly ExtraEnvironmentName[];
 	const missing = requiredNames.filter(

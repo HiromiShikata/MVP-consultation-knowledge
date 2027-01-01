@@ -1,6 +1,8 @@
 export declare const alwaysRequiredEnvironmentNames: readonly string[];
 export declare const paidSignUpRequiredEnvironmentNames: readonly string[];
+export declare const paidSignUpRequiredAiEnvironmentNames: readonly string[];
 export declare const requiredDeployVariableNames: readonly string[];
+export declare const paidSignUpRequiredDeployVariableNames: readonly string[];
 export declare const optionalDeployVariableNames: readonly string[];
 export declare const paidSignUpSwitchName: string;
 export declare const paidSignUpInvitedSecretName: string;

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
 	optionalDeployVariableNames,
+	paidSignUpRequiredDeployVariableNames,
 	paidSignUpSwitchName,
 	requiredDeploySecretNames,
 	requiredDeployVariableNames,
@@ -95,9 +96,10 @@ export function productionEnvironmentFindings({
 	if (switchValue !== undefined && !paidSignUpValues.includes(switchValue))
 		invalid.push(paidSignUpSwitchName);
 	const paidSignUpEnabled = ["true", "1", "invited"].includes(switchValue);
-	const missing = requiredDeployVariableNames.filter(
-		(name) => !deployVariables[name],
-	);
+	const missing = [
+		...requiredDeployVariableNames,
+		...(paidSignUpEnabled ? paidSignUpRequiredDeployVariableNames : []),
+	].filter((name) => !deployVariables[name]);
 	missing.push(
 		...requiredDeploySecretNames(
 			switchValue === "invited" ? "invited" : paidSignUpEnabled,

@@ -38,6 +38,7 @@ jobs:
           PAID_PLAN_STRIPE_PRICE_ID: "${{ vars.PAID_PLAN_STRIPE_PRICE_ID }}"
           PAID_PLAN_STRIPE_TAX_RATE_ID: "${{ vars.PAID_PLAN_STRIPE_TAX_RATE_ID }}"
           PAID_SIGN_UP_ENABLED: "${{ vars.PAID_SIGN_UP_ENABLED }}"
+          AI_DAILY_NEURON_LIMIT: "${{ vars.AI_DAILY_NEURON_LIMIT }}"
       - name: Check the secrets registered on the production Worker
         run: node scripts/check-production-environment.mjs wrangler.toml
         env:

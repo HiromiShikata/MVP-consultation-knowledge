@@ -18,6 +18,9 @@ export const paidSignUpRequiredEnvironmentNames = Object.freeze([
 	"PAID_PLAN_STRIPE_PRICE_ID",
 	"PAID_PLAN_STRIPE_TAX_RATE_ID",
 ]);
+export const paidSignUpRequiredAiEnvironmentNames = Object.freeze([
+	"AI_DAILY_NEURON_LIMIT",
+]);
 export const paidSignUpInvitedSecretName = "PAID_SIGN_UP_INVITED_EMAILS";
 export const requiredDeployVariableNames = Object.freeze([
 	"APP_BASE_URL",
@@ -30,6 +33,7 @@ export const requiredDeployVariableNames = Object.freeze([
 	"PAID_PLAN_STRIPE_PRICE_ID",
 	"PAID_PLAN_STRIPE_TAX_RATE_ID",
 ]);
+export const paidSignUpRequiredDeployVariableNames = Object.freeze([]);
 export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
 ]);
@@ -65,6 +69,7 @@ export function missingRequiredEnvironmentNames({
 			? [
 					...alwaysRequiredEnvironmentNames,
 					...paidSignUpRequiredEnvironmentNames,
+					...paidSignUpRequiredAiEnvironmentNames,
 					...(mode === "invited" ? [paidSignUpInvitedSecretName] : []),
 				]
 			: [];

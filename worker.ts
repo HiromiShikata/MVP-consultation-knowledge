@@ -43,6 +43,7 @@ import { D1UserEmailVerificationRepository } from "./src/adapter/repository/d1/D
 import {
 	createKnowledgeExtraDeps,
 	dailyNeuronLimitOf,
+	notifyNeuronLimitRefusal,
 	type KnowledgeWorkerEnvironment,
 } from "./src/adapter/endpoint/worker/createKnowledgeExtraDeps";
 import { runScheduledWork } from "./src/adapter/endpoint/worker/runScheduledWork";
@@ -91,13 +92,17 @@ function createDeps(env: WorkerEnvironment): AppDeps {
 			mode === "workersAi" && env.AI
 				? {
 						run: env.AI.run.bind(env.AI),
-						reserveNeurons: (neurons) =>
-							reserveNeuronBudget(
+						reserveNeurons: async (neurons) => {
+							const now = new Date();
+							const reserved = await reserveNeuronBudget(
 								env.DB,
 								neurons,
-								new Date().toISOString(),
+								now.toISOString(),
 								dailyNeuronLimitOf(env),
-							),
+							);
+							if (!reserved) await notifyNeuronLimitRefusal(env, now);
+							return reserved;
+						},
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,

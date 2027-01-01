@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	alwaysRequiredEnvironmentNames,
 	missingRequiredEnvironmentNames,
+	paidSignUpRequiredAiEnvironmentNames,
 	paidSignUpRequiredEnvironmentNames,
 	requiredDeployVariableNames,
 	optionalDeployVariableNames,
@@ -12,6 +13,7 @@ const allAlways = [...alwaysRequiredEnvironmentNames];
 const allPaid = [...paidSignUpRequiredEnvironmentNames];
 
 describe("missingRequiredEnvironmentNames", () => {
+	const allPaidWithAi = [...allPaid, ...paidSignUpRequiredAiEnvironmentNames];
 	it.each([
 		{
 			name: "reports nothing when every always-required name is registered",
@@ -23,7 +25,7 @@ describe("missingRequiredEnvironmentNames", () => {
 			name: "reports each always-required name that is not registered, in definition order",
 			registeredNames: [
 				...allAlways.filter((n) => n !== "CODE_HASH_KEY"),
-				...allPaid,
+				...allPaidWithAi,
 			],
 			paidSignUpEnabled: true,
 			expected: ["CODE_HASH_KEY"],
@@ -44,19 +46,19 @@ describe("missingRequiredEnvironmentNames", () => {
 			name: "requires every paid name while paid sign-up is on",
 			registeredNames: allAlways,
 			paidSignUpEnabled: true,
-			expected: allPaid,
+			expected: allPaidWithAi,
 		},
 		{
 			name: "requires the invited email secret for invited sign-up",
 			registeredNames: allAlways,
 			paidSignUpEnabled: "invited" as never,
-			expected: [...allPaid, "PAID_SIGN_UP_INVITED_EMAILS"],
+			expected: [...allPaidWithAi, "PAID_SIGN_UP_INVITED_EMAILS"],
 		},
 		{
 			name: "reports a missing paid name only when paid sign-up is on",
-			registeredNames: [...allAlways, ...allPaid.slice(1)],
+			registeredNames: [...allAlways, ...allPaidWithAi.slice(1)],
 			paidSignUpEnabled: true,
-			expected: [allPaid[0]],
+			expected: [allPaidWithAi[0]],
 		},
 	])("$name", ({ registeredNames, paidSignUpEnabled, expected }) => {
 		expect(

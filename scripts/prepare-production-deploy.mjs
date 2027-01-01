@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
 	optionalDeployVariableNames,
+	paidSignUpRequiredDeployVariableNames,
 	requiredDeployVariableNames,
 } from "./required-worker-environment.mjs";
 
@@ -53,7 +54,11 @@ if (!/^[a-z0-9.-]+$/.test(appDomain)) {
 const variables = [
 	...fixedVariables,
 	["APP_BASE_URL", `https://${appDomain}`],
-	...[...requiredDeployVariableNames, ...optionalDeployVariableNames]
+	...[
+		...requiredDeployVariableNames,
+		...optionalDeployVariableNames,
+		...paidSignUpRequiredDeployVariableNames,
+	]
 		.filter((name) => name !== "APP_BASE_URL")
 		.map((name) => [name, process.env[name]]),
 ].filter((entry) => entry[1]);
