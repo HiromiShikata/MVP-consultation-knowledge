@@ -295,7 +295,6 @@ export function isContractExemptRoute(route: AppRoute): boolean {
 	);
 }
 
-// The feature flags are read from AuthConfigProvider; null means not loaded yet.
 export function routeGateOf(
 	route: AppRoute,
 	flags: FeatureFlags | null,

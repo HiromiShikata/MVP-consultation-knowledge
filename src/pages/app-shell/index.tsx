@@ -10,7 +10,6 @@ import { TermsDocumentPage } from "../terms-document";
 import { productName } from "../../domain/productName";
 import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 
-// Screens outside the signed-in shell that keep the plain "not found" text when flagged off.
 function isPlainNotFoundWhenFlagOff(route: AppRoute): boolean {
 	return (
 		route.screen === "pricing" ||

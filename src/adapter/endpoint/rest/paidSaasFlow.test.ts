@@ -206,7 +206,6 @@ describe("paid SaaS flow", () => {
 		const getWith = (path: string, cookie: string) =>
 			app.request(path, { headers: { cookie } });
 
-		// 1. Sign-up: the confirmation code is mailed and must be verified.
 		const requested = await postJson("/api/sign-up/email", {
 			email: OWNER_EMAIL,
 		});
@@ -226,7 +225,6 @@ describe("paid SaaS flow", () => {
 		});
 		expect(wrongCode.status).toBe(422);
 
-		// 2. Terms agreement and tenant creation.
 		const currentTerms = await TermsCurrentVersionsFind(
 			termsDocumentVersions,
 			clock.nowIso(),
@@ -249,7 +247,6 @@ describe("paid SaaS flow", () => {
 		const createdContract = await contracts.findByTenantId(TENANT_ID);
 		expect(createdContract?.status).toBe("awaitingPayment");
 
-		// 3. Before payment, product APIs refuse and billing still answers.
 		const blocked = await getWith("/api/organizations", cookie);
 		expect(blocked.status).toBe(403);
 		expect(await blocked.json()).toEqual({
@@ -258,7 +255,6 @@ describe("paid SaaS flow", () => {
 		const billingBefore = await getWith("/api/billing", cookie);
 		expect(billingBefore.status).toBe(200);
 
-		// 4. Checkout, then the Stripe completion event makes the product usable.
 		const checkout = await postJson(
 			"/api/billing/checkout",
 			{ planId: standardPlan.id },
@@ -334,7 +330,6 @@ describe("paid SaaS flow", () => {
 		const usableAfterPayment = await getWith("/api/organizations", cookie);
 		expect(usableAfterPayment.status).toBe(200);
 
-		// 5. A repeated event is applied once: the contract row does not change.
 		const afterFirstApply = await contracts.findByTenantId(TENANT_ID);
 		const repeated = await sendEvent(
 			stripeEvent("evt_checkout_completed", "checkout.session.completed", {
@@ -347,7 +342,6 @@ describe("paid SaaS flow", () => {
 		expect(repeated.status).toBe(200);
 		expect(await contracts.findByTenantId(TENANT_ID)).toEqual(afterFirstApply);
 
-		// 6. Payment failure stops product use; payment success resumes it.
 		advanceSeconds(60);
 		const failed = await sendEvent(
 			stripeEvent(
@@ -371,7 +365,6 @@ describe("paid SaaS flow", () => {
 		expect(paidAgain.status).toBe(200);
 		expect((await getWith("/api/organizations", cookie)).status).toBe(200);
 
-		// 7. The owner declares cancellation; it stops renewal and can be withdrawn.
 		advanceSeconds(60);
 		const cancelled = await postJson("/api/billing/cancel", {}, cookie);
 		expect(cancelled.status).toBe(200);
@@ -385,7 +378,6 @@ describe("paid SaaS flow", () => {
 		expect(cancelCalls).toEqual([true, false]);
 		expect((await getWith("/api/organizations", cookie)).status).toBe(200);
 
-		// 8. After the period ends, only billing and data export remain.
 		advanceSeconds(60);
 		const ended = await sendEvent(
 			stripeEvent("evt_subscription_deleted", "customer.subscription.deleted", {
