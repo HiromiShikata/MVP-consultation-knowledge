@@ -71,6 +71,33 @@ describe("atomic daily Neurons reservations", () => {
 			sqlite.close();
 		}
 	});
+	it("caps the reservations at the daily limit it is given", async () => {
+		const { reserveNeuronBudget } = await import("./neuronReservation");
+		const sqlite = new DatabaseSync(":memory:");
+		for (const name of [
+			"0001_foundation.sql",
+			"0002_consultation.sql",
+			"0009_neuron_reservations.sql",
+		]) {
+			sqlite.exec(
+				readFileSync(
+					fileURLToPath(
+						new URL(`../../../migrations/${name}`, import.meta.url),
+					),
+					"utf8",
+				),
+			);
+		}
+		const database = createNodeSqliteDatabase(sqlite);
+		try {
+			expect(await reserveNeuronBudget(database, 100, today, 100)).toBe(true);
+			expect(await reserveNeuronBudget(database, 1, today, 100)).toBe(false);
+			expect(await reserveNeuronBudget(database, 1, tomorrow, 100)).toBe(true);
+		} finally {
+			sqlite.close();
+		}
+	});
+
 	it("starts a new budget at 00:00 UTC", async () => {
 		const { sqlite, reserve } = await openBudget();
 		try {

@@ -31,6 +31,7 @@ import { createTenantRoutes } from "./tenantRoutes";
 import { createTenantAuditRoutes } from "./tenantAuditRoutes";
 import { createUserRoutes } from "./userRoutes";
 import { recordRequestAudit } from "./recordRequestAudit";
+import type { KnowledgeExtraDeps } from "./featureDeps";
 
 const auditMutationOf = (method: string, pathname: string) => {
 	const parts = pathname.split("/").filter(Boolean);

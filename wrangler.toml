@@ -15,6 +15,7 @@ migrations_dir = "migrations"
 
 [vars]
 AI_MODE = "fixture"
+# AI_DAILY_NEURON_LIMIT, when set, is the daily Workers AI neuron cap as a positive whole number. When unset, the built-in cap applies.
 
 [[r2_buckets]]
 binding = "OBJECTS"

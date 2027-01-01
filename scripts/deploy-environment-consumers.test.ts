@@ -62,17 +62,7 @@ describe("paid sign-up reader and the required list agree", () => {
 	});
 });
 
-// Names the deploy requires that no Worker source reads yet. Each one is a gap
-// the wiring of the mail, SES and code-hash adapters must close. The test fails
-// when a listed name starts being read, so this list can only shrink.
-const notYetReadByWorker = [
-	"CODE_HASH_KEY",
-	"SES_REGION",
-	"SES_ACCESS_KEY_ID",
-	"SES_SECRET_ACCESS_KEY",
-	"MAIL_FROM_ADDRESS",
-	"OPERATOR_EMAIL",
-];
+const notYetReadByWorker: string[] = [];
 
 describe("every name the deploy requires is read by the Worker code", () => {
 	const source = workerSourceText();
