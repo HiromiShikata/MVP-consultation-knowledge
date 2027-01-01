@@ -35,13 +35,14 @@ export const requiredDeployVariableNames = Object.freeze([
 ]);
 export const paidSignUpRequiredDeployVariableNames = Object.freeze([
 	"AI_DAILY_NEURON_LIMIT",
+	"CLOUDFLARE_VECTORIZE_INDEX_NAME",
 ]);
 export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
 ]);
 export const paidSignUpSwitchName = "PAID_SIGN_UP_ENABLED";
 // Same rule as the worker (src/adapter/config/paidSignUpConfig.ts): only true, 1 and invited enable sign-up.
-const paidSignUpModeOf = (value) => {
+export const paidSignUpModeOf = (value) => {
 	if (value === true || value === "true" || value === "1") return "true";
 	if (value === "invited") return "invited";
 	return null;

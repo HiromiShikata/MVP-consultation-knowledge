@@ -12,10 +12,18 @@ import {
 import { paidSignUpRequiredDeployVariableNames } from "./required-worker-environment.mjs";
 
 const execFileAsync = promisify(execFile);
-const prepareScript = join(import.meta.dirname, "prepare-production-deploy.mjs");
+const prepareScript = join(
+	import.meta.dirname,
+	"prepare-production-deploy.mjs",
+);
 const repositoryRoot = join(import.meta.dirname, "..");
 const wranglerTomlPath = join(repositoryRoot, "wrangler.toml");
-const deployWorkflowPath = join(repositoryRoot, ".github", "workflows", "deploy.yml");
+const deployWorkflowPath = join(
+	repositoryRoot,
+	".github",
+	"workflows",
+	"deploy.yml",
+);
 
 const template = `name = "dev-only"
 

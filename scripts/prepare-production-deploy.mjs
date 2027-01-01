@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
 	optionalDeployVariableNames,
+	paidSignUpModeOf,
 	paidSignUpRequiredDeployVariableNames,
 	requiredDeployVariableNames,
 } from "./required-worker-environment.mjs";
@@ -17,6 +18,10 @@ const fixedVariables = [
 	["AI_MODE", "workersAi"],
 ];
 const requiredPlaceholderValues = Object.keys(placeholders);
+const vectorizeIndexPlaceholder = "REPLACE_WITH_VECTORIZE_INDEX_AT_DEPLOY";
+// The EVIDENCE_VECTORS binding block; removed when paid sign-up is off and no index name is set.
+const vectorizeBindingBlock =
+	/^\[\[env\.production\.vectorize\]\]\n(?:[^\n]+\n)*/m;
 
 const [wranglerTomlPath] = process.argv.slice(2);
 if (!wranglerTomlPath) {
@@ -32,6 +37,14 @@ const missing = [
 ].filter((name) => !process.env[name]);
 if (missing.length) {
 	console.error(`Missing required values: ${missing.join(", ")}`);
+	process.exit(1);
+}
+const vectorizeIndexName = process.env.CLOUDFLARE_VECTORIZE_INDEX_NAME;
+if (
+	paidSignUpModeOf(process.env.PAID_SIGN_UP_ENABLED) !== null &&
+	!vectorizeIndexName
+) {
+	console.error("Missing required values: CLOUDFLARE_VECTORIZE_INDEX_NAME");
 	process.exit(1);
 }
 const configuration = readFileSync(wranglerTomlPath, "utf8");
@@ -68,6 +81,9 @@ const tomlEscape = (value) =>
 let prepared = configuration;
 for (const [name, placeholder] of Object.entries(placeholders))
 	prepared = prepared.replaceAll(placeholder, () => process.env[name]);
+prepared = vectorizeIndexName
+	? prepared.replaceAll(vectorizeIndexPlaceholder, () => vectorizeIndexName)
+	: prepared.replace(vectorizeBindingBlock, "");
 const varsTable = `\n[env.production.vars]\n${variables
 	.map(([name, value]) => `${name} = ${tomlEscape(value)}`)
 	.join("\n")}\n`;

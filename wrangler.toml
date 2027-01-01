@@ -22,7 +22,7 @@ binding = "OBJECTS"
 bucket_name = "knowledge-foundation-objects"
 
 [triggers]
-crons = ["0 17 * * *"]
+crons = ["0 17 * * *", "*/5 * * * *"]
 
 # Production is a separate environment. The values that differ per deployment
 # (Worker name, public domain, D1 name and ID, R2 bucket) are placeholders that
@@ -53,5 +53,11 @@ bucket_name = "REPLACE_WITH_R2_BUCKET_AT_DEPLOY"
 [env.production.ai]
 binding = "AI"
 
+# The evidence index. Paid deploys require it; scripts/prepare-production-deploy.mjs
+# removes this block when paid sign-up is off and no index name is set.
+[[env.production.vectorize]]
+binding = "EVIDENCE_VECTORS"
+index_name = "REPLACE_WITH_VECTORIZE_INDEX_AT_DEPLOY"
+
 [env.production.triggers]
-crons = ["0 17 * * *"]
+crons = ["0 17 * * *", "*/5 * * * *"]
