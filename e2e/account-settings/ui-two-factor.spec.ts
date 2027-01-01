@@ -64,8 +64,9 @@ test("a member enables two-factor authentication, gets backup codes, and signs i
 
 	await page.goto(`/t/${tenantSlug}/settings/security`);
 	await expect(page.getByText("有効", { exact: true }).first()).toBeVisible();
+	const disableCode = await waitForNextTotpStep(secret, next);
 	await page.getByLabel("パスワード", { exact: true }).fill(seededPassword);
-	await page.getByLabel("認証コード", { exact: true }).fill(totpCode(secret));
+	await page.getByLabel("認証コード", { exact: true }).fill(disableCode);
 	await page.getByRole("button", { name: "二要素認証を解除", exact: true }).click();
 	await expect(page.getByText("無効", { exact: true }).first()).toBeVisible();
 });
