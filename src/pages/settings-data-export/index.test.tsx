@@ -147,9 +147,9 @@ describe("settings data export page: export states", () => {
 						currentPeriodEndIso: "2027-01-31T14:59:59Z",
 						cancelRequestedAtIso: "2027-01-10T00:00:00Z",
 						deletionScheduledAtIso: "2027-04-30T15:00:00Z",
-						includedMeetingMinutes: 1500,
-						usedMeetingMinutes: 0,
-						remainingMeetingMinutes: 1500,
+						includedRecordingMinutes: 1500,
+						usedRecordingMinutes: 0,
+						remainingRecordingMinutes: 1500,
 						monthlyAmountIncludingTaxYen: 44000,
 						monthlyAmountExcludingTaxYen: 40000,
 					},
@@ -176,7 +176,7 @@ describe("settings data export page: export states", () => {
 
 describe("settings data export page: files of a finished export", () => {
 	const files = [
-		{ index: 0, name: "meetings.json", sizeBytes: 2048 },
+		{ index: 0, name: "consultations.json", sizeBytes: 2048 },
 		{ index: 1, name: "recordings.zip", sizeBytes: null },
 		{ index: 2, name: "empty.txt", sizeBytes: 0 },
 	];

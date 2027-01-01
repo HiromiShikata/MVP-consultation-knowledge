@@ -118,7 +118,7 @@ describe("dataExportRequests", () => {
 						dataExports: new InMemoryTenantDataExportRepository(),
 						tenantData: new InMemoryTenantData({
 							tenants: [{ id: tenant.id }],
-							meeting_recordings: [
+							consultation_recordings: [
 								{
 									id: "rec-1",
 									tenant_id: tenant.id,

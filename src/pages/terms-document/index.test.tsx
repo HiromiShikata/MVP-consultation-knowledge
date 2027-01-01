@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TermsDocumentKind } from "../../domain/entity/TermsDocument";
 import { TermsDocumentPage } from "./index";
 
-const PRODUCT_NAME = "MVP 会議ファシリテーター";
+const PRODUCT_NAME = "相談ナレッジ";
 
 const KIND_CASES: Array<{
 	kind: TermsDocumentKind;

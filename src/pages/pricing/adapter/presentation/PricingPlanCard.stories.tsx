@@ -8,7 +8,7 @@ const meta = {
 export default meta;
 export const Default = {
 	args: {
-		productName: "Facilitator",
+		productName: "相談ナレッジ",
 		plan: {
 			id: "monthly",
 			monthlyAmountIncludingTaxYen: 1100,

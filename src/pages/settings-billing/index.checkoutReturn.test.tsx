@@ -77,7 +77,10 @@ describe("settings billing page: returning from checkout=success", () => {
 		async ({ status }) => {
 			returnedFrom("?checkout=success");
 			const sessionChanged = vi.fn();
-			window.addEventListener("facilitator:session-changed", sessionChanged);
+			window.addEventListener(
+				"consultation-knowledge:session-changed",
+				sessionChanged,
+			);
 			const fetchMock = answers(
 				() => billingWith(status),
 				() => billingWith(status),
@@ -101,7 +104,10 @@ describe("settings billing page: returning from checkout=success", () => {
 			expect(payButtonShown()).toBe(false);
 			expect(window.location.search).toBe("");
 			expect(sessionChanged).toHaveBeenCalledTimes(1);
-			window.removeEventListener("facilitator:session-changed", sessionChanged);
+			window.removeEventListener(
+				"consultation-knowledge:session-changed",
+				sessionChanged,
+			);
 
 			await settle(30000);
 			expect(billingRequestCount(fetchMock)).toBe(3);

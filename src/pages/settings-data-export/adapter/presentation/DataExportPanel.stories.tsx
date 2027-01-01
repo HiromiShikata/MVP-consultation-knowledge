@@ -45,10 +45,10 @@ export const History = {
 				files: [
 					{
 						index: 0,
-						name: "定例会議_2026-12-21_録音.webm",
+						name: "定例相談_2026-12-21_録音.webm",
 						sizeBytes: 48234496,
 					},
-					{ index: 1, name: "定例会議_2026-12-21_議事録.md", sizeBytes: 12480 },
+					{ index: 1, name: "定例相談_2026-12-21_記録.md", sizeBytes: 12480 },
 				],
 			},
 		},

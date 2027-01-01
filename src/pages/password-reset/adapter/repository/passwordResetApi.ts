@@ -1,7 +1,7 @@
-import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
+import { apiRequest } from "../../../../adapter/repository/http/apiRequest";
 
 export const requestPasswordReset = (email: string) =>
-	facilitatorApiClient<{ ok: true }>("/password-reset", {
+	apiRequest<{ ok: true }>("/password-reset", {
 		method: "POST",
 		body: JSON.stringify({ email }),
 	});
@@ -11,7 +11,7 @@ export const confirmPasswordReset = (input: {
 	code: string;
 	newPassword: string;
 }) =>
-	facilitatorApiClient<{ ok: true }>("/password-reset/confirm", {
+	apiRequest<{ ok: true }>("/password-reset/confirm", {
 		method: "POST",
 		body: JSON.stringify(input),
 	});

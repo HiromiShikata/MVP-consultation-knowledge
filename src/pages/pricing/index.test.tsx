@@ -9,12 +9,11 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PricingPage } from "./index";
 
-const PRODUCT_NAME = "MVP 会議ファシリテーター";
+const PRODUCT_NAME = "相談ナレッジ";
 
 const planResponse = (amounts: {
 	including: number;
 	excluding: number;
-	tax: number;
 	minutes: number;
 }) =>
 	new Response(
@@ -53,7 +52,6 @@ describe("pricing page plan amounts", () => {
 		{
 			including: 54780,
 			excluding: 49800,
-			tax: 4980,
 			minutes: 2550,
 			includingText: "54,780円",
 			excludingText: /税抜価格\s*49,800円/,
@@ -62,7 +60,6 @@ describe("pricing page plan amounts", () => {
 		{
 			including: 9876,
 			excluding: 8978,
-			tax: 898,
 			minutes: 90,
 			includingText: "9,876円",
 			excludingText: /税抜価格\s*8,978円/,
@@ -78,7 +75,6 @@ describe("pricing page plan amounts", () => {
 					planResponse({
 						including: amounts.including,
 						excluding: amounts.excluding,
-						tax: amounts.tax,
 						minutes: amounts.minutes,
 					}),
 				),
@@ -100,7 +96,6 @@ describe("pricing page title", () => {
 				planResponse({
 					including: 54780,
 					excluding: 49800,
-					tax: 4980,
 					minutes: 2550,
 				}),
 			),
@@ -118,7 +113,6 @@ describe("pricing page plan details", () => {
 				planResponse({
 					including: 54780,
 					excluding: 49800,
-					tax: 4980,
 					minutes: 2550,
 				}),
 			),
@@ -146,7 +140,6 @@ describe("pricing page plan details", () => {
 				planResponse({
 					including: 54780,
 					excluding: 49800,
-					tax: 4980,
 					minutes: 2550,
 				}),
 			),
@@ -164,7 +157,6 @@ describe("pricing page plan details", () => {
 				planResponse({
 					including: 54780,
 					excluding: 49800,
-					tax: 4980,
 					minutes: 2550,
 				}),
 			),

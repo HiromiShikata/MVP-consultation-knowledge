@@ -5,15 +5,15 @@ describe("totpSecretFromOtpAuthUri", () => {
 	it("returns the secret parameter of a TOTP URI and null for every other input", () => {
 		const cases: Array<{ uri: string; expected: string | null }> = [
 			{
-				uri: "otpauth://totp/Facilitator:user@example.com?secret=ABCDEFGHIJKLMNOP&issuer=Facilitator",
+				uri: "otpauth://totp/相談ナレッジ:user@example.com?secret=ABCDEFGHIJKLMNOP&issuer=相談ナレッジ",
 				expected: "ABCDEFGHIJKLMNOP",
 			},
 			{
-				uri: "otpauth://totp/Facilitator:user@example.com?issuer=Facilitator",
+				uri: "otpauth://totp/相談ナレッジ:user@example.com?issuer=相談ナレッジ",
 				expected: null,
 			},
 			{
-				uri: "otpauth://totp/Facilitator:user@example.com?secret=",
+				uri: "otpauth://totp/相談ナレッジ:user@example.com?secret=",
 				expected: null,
 			},
 			{
