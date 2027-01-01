@@ -39,6 +39,13 @@ import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
 import { hashToken } from "./src/domain/usecase/tokenHash";
+import { D1UserEmailVerificationRepository } from "./src/adapter/repository/d1/D1UserEmailVerificationRepository";
+import {
+	createKnowledgeExtraDeps,
+	dailyNeuronLimitOf,
+	type KnowledgeWorkerEnvironment,
+} from "./src/adapter/endpoint/worker/createKnowledgeExtraDeps";
+import { runScheduledWork } from "./src/adapter/endpoint/worker/runScheduledWork";
 
 type Bindings = {
 	DB: D1Database;
@@ -49,9 +56,11 @@ type Bindings = {
 	NODE_ENV?: string;
 };
 
+type WorkerEnvironment = Bindings & KnowledgeWorkerEnvironment;
+
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
-function createDeps(env: Bindings): AppDeps {
+function createDeps(env: WorkerEnvironment): AppDeps {
 	const consultation = new D1ConsultationRepository(env.DB);
 	const recording = new D1ConsultationRecordingRepository(env.DB);
 	const objects = new R2ConsultationObjectStore(env.OBJECTS);
@@ -83,7 +92,12 @@ function createDeps(env: Bindings): AppDeps {
 				? {
 						run: env.AI.run.bind(env.AI),
 						reserveNeurons: (neurons) =>
-							reserveNeuronBudget(env.DB, neurons, new Date().toISOString()),
+							reserveNeuronBudget(
+								env.DB,
+								neurons,
+								new Date().toISOString(),
+								dailyNeuronLimitOf(env),
+							),
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,
@@ -150,36 +164,46 @@ function createDeps(env: Bindings): AppDeps {
 }
 
 const handler = {
-	async fetch(request: Request, env: Bindings) {
-		if (new URL(request.url).pathname.startsWith("/api/"))
-			return createKnowledgeApp(createDeps(env)).fetch(request);
+	async fetch(request: Request, env: WorkerEnvironment) {
+		if (new URL(request.url).pathname.startsWith("/api/")) {
+			const extra = await createKnowledgeExtraDeps(env, new Date());
+			return createKnowledgeApp(createDeps(env), extra).fetch(request);
+		}
 		const assetUrl = new URL(request.url);
 		assetUrl.pathname = "/";
 		return env.ASSETS.fetch(
 			new Request(assetUrl, request) as unknown as AssetRequest,
 		);
 	},
-	async scheduled(_controller: ScheduledController, env: Bindings) {
+	async scheduled(_controller: ScheduledController, env: WorkerEnvironment) {
 		const deps = createDeps(env);
-		const tenants = await deps.tenants.list();
-		const result = await ConsultationPurge(
-			{
-				consultations: deps.consultation.consultations,
-				recordings: deps.consultation.recordings,
+		const extra = await createKnowledgeExtraDeps(env, new Date());
+		await runScheduledWork({
+			nowIso: new Date().toISOString(),
+			extra,
+			verifications: new D1UserEmailVerificationRepository(env.DB),
+			runConsultationPurge: async () => {
+				const tenants = await deps.tenants.list();
+				const result = await ConsultationPurge(
+					{
+						consultations: deps.consultation.consultations,
+						recordings: deps.consultation.recordings,
+					},
+					{
+						tenantIds: tenants.map((tenant) => tenant.id),
+						nowIso: new Date().toISOString(),
+						objects: new R2ConsultationObjectStore(env.OBJECTS),
+					},
+				);
+				if (result.failures.length > 0) {
+					for (const failure of result.failures)
+						console.error("consultationPurgeFailed", failure);
+					throw new Error(
+						`consultationPurgeFailed: ${result.failures.length} consultation(s)`,
+					);
+				}
 			},
-			{
-				tenantIds: tenants.map((tenant) => tenant.id),
-				nowIso: new Date().toISOString(),
-				objects: new R2ConsultationObjectStore(env.OBJECTS),
-			},
-		);
-		if (result.failures.length > 0) {
-			for (const failure of result.failures)
-				console.error("consultationPurgeFailed", failure);
-			throw new Error(
-				`consultationPurgeFailed: ${result.failures.length} consultation(s)`,
-			);
-		}
+		});
 	},
 };
 

@@ -6,6 +6,7 @@ export async function reserveNeuronBudget(
 	database: D1RepositoryDatabase,
 	neurons: number,
 	nowIso: string,
+	dailyLimit: number = DAILY_NEURON_LIMIT,
 ): Promise<boolean> {
 	if (!Number.isFinite(neurons) || neurons <= 0) return false;
 	const start = startOfUtcDayIso(nowIso);
@@ -22,7 +23,7 @@ export async function reserveNeuronBudget(
 		)
 		RETURNING id
 	`)
-		.bind(start, neurons, start, neurons, DAILY_NEURON_LIMIT, start, end)
+		.bind(start, neurons, start, neurons, dailyLimit, start, end)
 		.first<{ id: number }>();
 	return result !== null;
 }
