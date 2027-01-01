@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { Clock } from "../../../domain/usecase/adapter-interface/repository";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
 import type {
@@ -24,6 +24,10 @@ import type { UserTwoFactorDisableAttemptRepository } from "../../../domain/usec
 import { UserTwoFactorStatusGet } from "../../../domain/usecase/UserTwoFactorStatusGet";
 import { createUserLoginTwoFactorRoutes } from "./userLoginTwoFactorRoutes";
 import { errorResponse, readJson, type createAuth } from "./auth";
+import {
+	tenantAuditEntry,
+	type TenantAuditRecorder,
+} from "./tenantAuditRecorder";
 
 export type AccountSecurityRouteDeps = {
 	users: UserRepository;
@@ -47,6 +51,8 @@ export type AccountSecurityRouteDeps = {
 	requireAuth: ReturnType<typeof createAuth>["requireAuth"];
 	hashCode: (value: string) => Promise<string>;
 	twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;
+	isSuperAdmin: (user: { id: string; tenantId: string }) => Promise<boolean>;
+	tenantAudit?: TenantAuditRecorder;
 };
 
 export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
@@ -98,6 +104,23 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 		return context.json({ ok: true });
 	});
 
+	const recordTwoFactorAudit = async (
+		context: Context,
+		user: { id: string; tenantId: string },
+		action: "twoFactorEnable" | "twoFactorDisable",
+	) => {
+		if (!deps.tenantAudit) return;
+		await deps.tenantAudit(
+			tenantAuditEntry(context, {
+				tenantId: user.tenantId,
+				userId: user.id,
+				action,
+				targetType: "twoFactor",
+				targetId: user.id,
+			}),
+		);
+	};
+
 	routes.get("/me/two-factor", async (context) => {
 		const current = await deps.requireAuth(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
@@ -143,6 +166,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 				return errorResponse(context, "invalidCredentials", 401);
 			return errorResponse(context, result.reason);
 		}
+		await recordTwoFactorAudit(context, current.user, "twoFactorEnable");
 		return context.json({ backupCodes: result.backupCodes });
 	});
 
@@ -174,10 +198,25 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 			return errorResponse(context, result.reason);
 		}
 		await UserTwoFactorDisableFailuresClear(lockout, current.user.id);
+		await recordTwoFactorAudit(context, current.user, "twoFactorDisable");
 		return context.json({ ok: true });
 	});
 
-	routes.route("/", createUserLoginTwoFactorRoutes(deps));
+	routes.route(
+		"/",
+		createUserLoginTwoFactorRoutes({
+			users: deps.users,
+			sessions: deps.sessions,
+			tenants: deps.tenants,
+			challenges: deps.challenges,
+			twoFactors: deps.twoFactors,
+			clock: deps.clock,
+			hashToken: deps.hashToken,
+			newSessionToken: deps.newSessionToken,
+			secretKey: deps.secretKey,
+			isSuperAdmin: deps.isSuperAdmin,
+		}),
+	);
 
 	return routes;
 }

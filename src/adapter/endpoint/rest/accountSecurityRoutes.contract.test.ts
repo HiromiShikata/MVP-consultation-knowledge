@@ -73,6 +73,7 @@ const build = async (overrides: { sessionCookie?: boolean } = {}) => {
 	const deps = {
 		...common,
 		newSessionToken: () => "session-token-2",
+		isSuperAdmin: async () => false,
 		passwordResets,
 		twoFactors,
 		challenges,
