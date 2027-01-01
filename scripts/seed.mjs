@@ -267,6 +267,11 @@ const statements = [
 		`INSERT INTO user_organizations (user_id, organization_id) VALUES (${quote(user.id)}, ${quote(user.organizationId)})`,
 	]),
 	`INSERT INTO privacy_notice_versions (id, tenant_id, version, items_json, created_by_user_id, created_at) VALUES ('privacy-notice-sample-kintai-1', ${quote(tenantId)}, 1, ${quote(JSON.stringify(privacyNoticeItems))}, 'user-owner', ${quote(now)})`,
+	...(process.env.E2E_PAID_SIGN_UP_ENABLED === "true"
+		? [
+				`INSERT INTO tenant_contracts (tenant_id, plan_id, status, current_period_start_iso, current_period_end_iso, revision) VALUES (${quote(tenantId)}, 'standard', 'active', ${quote(now)}, '2027-02-01T00:00:00.000Z', 0)`,
+			]
+		: []),
 	...otherTenantStatements,
 ];
 

@@ -39,6 +39,7 @@ const offURL = `http://127.0.0.1:${offPort}`;
 const onURL = `http://127.0.0.1:${onPort}`;
 const seedPassword =
 	process.env.KNOWLEDGE_SEED_PASSWORD ?? `e2e-${crypto.randomUUID()}`;
+process.env.KNOWLEDGE_SEED_PASSWORD = seedPassword;
 
 const localConfig = (): PlaywrightTestConfig => {
 	const offPersist = mkdtempSync(join(tmpdir(), "knowledge-e2e-off-"));
@@ -61,6 +62,14 @@ const localConfig = (): PlaywrightTestConfig => {
 			{
 				name: "paid-sign-up-on",
 				testMatch: /paid-sign-up\/ui-paid-sign-up-on\.spec\.ts$/,
+				use: {
+					browserName: "chromium",
+					baseURL: onURL,
+				},
+			},
+			{
+				name: "account-settings-on",
+				testMatch: /account-settings\/ui-.*\.spec\.ts$/,
 				use: {
 					browserName: "chromium",
 					baseURL: onURL,
