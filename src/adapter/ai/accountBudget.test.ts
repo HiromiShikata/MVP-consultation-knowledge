@@ -21,7 +21,8 @@ async function budget() {
 
 describe("configured daily AI budget", () => {
 	it.each([
-		[undefined, 9000],
+		[undefined, 0],
+		["  ", 0],
 		["0", 0],
 		["9000", 9000],
 		["123.5", 123.5],

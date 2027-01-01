@@ -21,18 +21,17 @@ export async function reserveAiNeurons(
 	deps: ReserveAiNeuronsDeps,
 ): Promise<boolean> {
 	const { db, neurons, now, limitSetting } = input;
+	if (limitSetting === undefined || limitSetting.trim() === "") return false;
 	const limit = parseDailyNeuronLimit(limitSetting);
-	if (limitSetting !== undefined) {
-		const trimmed = limitSetting.trim();
-		if (limit === 0 && !(trimmed !== "" && Number(trimmed) === 0)) {
+	if (limit === 0) {
+		if (Number(limitSetting) !== 0) {
 			deps.logError(
 				"AI daily neuron limit setting is invalid",
 				"AI_DAILY_NEURON_LIMIT must be a number from 0 to 9000",
 			);
-			return false;
 		}
+		return false;
 	}
-	if (limit === 0) return false;
 	try {
 		return await deps.reserveNeuronBudget(db, neurons, now, limit);
 	} catch (error) {

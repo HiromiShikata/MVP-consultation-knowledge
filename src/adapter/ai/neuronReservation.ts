@@ -2,8 +2,7 @@ import type { D1RepositoryDatabase } from "../repository/d1/D1RepositoryDatabase
 import { DAILY_NEURON_LIMIT, startOfUtcDayIso } from "./workersAiNeuronBudget";
 
 export function parseDailyNeuronLimit(value: string | undefined): number {
-	if (value === undefined) return DAILY_NEURON_LIMIT;
-	if (value.trim() === "") return 0;
+	if (value === undefined || value.trim() === "") return 0;
 	const limit = Number(value);
 	return Number.isFinite(limit) && limit >= 0 && limit <= DAILY_NEURON_LIMIT
 		? limit
