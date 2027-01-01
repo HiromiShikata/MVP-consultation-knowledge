@@ -23,7 +23,7 @@ const setup = async (enabled = true) => {
 			protocol: "openIdConnect",
 			enabled,
 			issuer,
-			clientId: "facilitator-client",
+			clientId: "knowledge-client",
 			clientSecret: "client-secret-value",
 		},
 	);
@@ -46,7 +46,7 @@ const setup = async (enabled = true) => {
 		randomToken: () => tokens[index++] ?? "unexpected",
 		hashToken: async (value: string) => `h:${value}`,
 		pkceChallenge: async (verifier: string) => `challenge-of-${verifier}`,
-		redirectUri: "https://facilitator.example.com/sso/oidc/callback",
+		redirectUri: "https://knowledge.example.com/sso/oidc/callback",
 	};
 	return { deps, signOnRequests };
 };
@@ -80,8 +80,8 @@ describe("OpenIdConnectSignOnStart", () => {
 		expect(url.origin + url.pathname).toBe("https://idp.example.com/authorize");
 		expect(Object.fromEntries(url.searchParams.entries())).toEqual({
 			response_type: "code",
-			client_id: "facilitator-client",
-			redirect_uri: "https://facilitator.example.com/sso/oidc/callback",
+			client_id: "knowledge-client",
+			redirect_uri: "https://knowledge.example.com/sso/oidc/callback",
 			scope: "openid email profile",
 			state: "state-1",
 			nonce: "nonce-1",
@@ -106,7 +106,7 @@ describe("OpenIdConnectSignOnStart", () => {
 		await expect(
 			new ReversibleFakeSecretCipher().decrypt(
 				stored?.encryptedPkceVerifier ?? "",
-				JSON.stringify(["tenant-a", issuer, "facilitator-client"]),
+				JSON.stringify(["tenant-a", issuer, "knowledge-client"]),
 			),
 		).resolves.toBe("verifier-1");
 	});

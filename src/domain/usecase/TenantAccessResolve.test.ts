@@ -28,37 +28,37 @@ describe("TenantAccessResolve", () => {
 		[
 			"no contract (self-use tenant)",
 			null,
-			{ meetingsAndBots: true, billingAndExport: true },
+			{ consultationsAndQuestions: true, billingAndExport: true },
 		],
 		[
 			"active",
 			contractOf("active"),
-			{ meetingsAndBots: true, billingAndExport: true },
+			{ consultationsAndQuestions: true, billingAndExport: true },
 		],
 		[
 			"cancelScheduled",
 			contractOf("cancelScheduled"),
-			{ meetingsAndBots: true, billingAndExport: true },
+			{ consultationsAndQuestions: true, billingAndExport: true },
 		],
 		[
 			"awaitingPayment",
 			contractOf("awaitingPayment"),
-			{ meetingsAndBots: false, billingAndExport: true },
+			{ consultationsAndQuestions: false, billingAndExport: true },
 		],
 		[
 			"paymentFailed",
 			contractOf("paymentFailed"),
-			{ meetingsAndBots: false, billingAndExport: true },
+			{ consultationsAndQuestions: false, billingAndExport: true },
 		],
 		[
 			"ended inside the 90 days",
 			contractOf("ended", "2026-05-02T00:00:00.000Z"),
-			{ meetingsAndBots: false, billingAndExport: true },
+			{ consultationsAndQuestions: false, billingAndExport: true },
 		],
 		[
 			"ended after the deletion date",
 			contractOf("ended", "2026-02-15T00:00:00.000Z"),
-			{ meetingsAndBots: false, billingAndExport: false },
+			{ consultationsAndQuestions: false, billingAndExport: false },
 		],
 	])("%s", (_label, contract, expected) => {
 		expect(TenantAccessResolve({ contract, nowIso })).toEqual(expected);

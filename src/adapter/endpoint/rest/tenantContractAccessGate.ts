@@ -19,7 +19,7 @@ export function tenantContractAccessDenial(input: {
 	});
 	const allowed =
 		input.routeKind === "product"
-			? access.meetingsAndBots
+			? access.consultationsAndQuestions
 			: access.billingAndExport;
 	return allowed ? null : { status: 403, code: "contractNotActive" };
 }

@@ -6,7 +6,7 @@ import {
 } from "./OpenIdConnectIdToken";
 
 const issuer = "https://idp.example.com";
-const clientId = "facilitator-client";
+const clientId = "knowledge-client";
 const nowSeconds = 1_800_000_000;
 const encoder = new TextEncoder();
 

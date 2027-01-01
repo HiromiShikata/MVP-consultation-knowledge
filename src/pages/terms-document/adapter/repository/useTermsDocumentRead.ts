@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
+import { apiRequest } from "../../../../adapter/repository/http/apiRequest";
 import type { TermsDocumentKind } from "../../../../domain/entity/TermsDocument";
 import type {
 	TermsCurrentResponse,
@@ -24,7 +24,7 @@ export function useTermsDocumentRead(
 	});
 	useEffect(() => {
 		let active = true;
-		facilitatorApiClient<TermsCurrentResponse>("/terms/current")
+		apiRequest<TermsCurrentResponse>("/terms/current")
 			.then((response) => {
 				if (!active) return;
 				const version = response.versions.find((item) => item.kind === kind);

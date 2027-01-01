@@ -109,7 +109,7 @@ describe("createOpenIdConnectGateway", () => {
 				codeVerifier: "verifier-1",
 				clientId: "client-1",
 				clientSecret: "secret-1",
-				redirectUri: "https://facilitator.example.com/sso/oidc/callback",
+				redirectUri: "https://knowledge.example.com/sso/oidc/callback",
 			}),
 		).resolves.toEqual({ idToken: "header.payload.sig" });
 		const call = calls[0];
@@ -119,7 +119,7 @@ describe("createOpenIdConnectGateway", () => {
 		expect(Object.fromEntries(body.entries())).toEqual({
 			grant_type: "authorization_code",
 			code: "code-1",
-			redirect_uri: "https://facilitator.example.com/sso/oidc/callback",
+			redirect_uri: "https://knowledge.example.com/sso/oidc/callback",
 			client_id: "client-1",
 			client_secret: "secret-1",
 			code_verifier: "verifier-1",
@@ -139,7 +139,7 @@ describe("createOpenIdConnectGateway", () => {
 				codeVerifier: "v",
 				clientId: "client",
 				clientSecret: "s",
-				redirectUri: "https://facilitator.example.com/cb",
+				redirectUri: "https://knowledge.example.com/cb",
 			}),
 		).rejects.toMatchObject({ step: "tokenExchange" });
 	});

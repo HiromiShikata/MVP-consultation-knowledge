@@ -50,7 +50,7 @@ const oidcBody = {
 	protocol: "openIdConnect",
 	enabled: true,
 	issuer: "https://idp.example.com",
-	clientId: "facilitator-client",
+	clientId: "knowledge-client",
 	clientSecret: "super-secret-value",
 };
 
@@ -66,7 +66,7 @@ describe("tenant identity provider routes", () => {
 			protocol: "openIdConnect",
 			enabled: true,
 			issuer: "https://idp.example.com",
-			clientId: "facilitator-client",
+			clientId: "knowledge-client",
 			updatedAtIso: now,
 		});
 		const stored = await identityProviders.findByTenantId("tenant-a");

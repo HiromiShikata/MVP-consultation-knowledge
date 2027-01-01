@@ -89,7 +89,7 @@ const setup = async (
 			protocol: "openIdConnect",
 			enabled: true,
 			issuer,
-			clientId: "facilitator-client",
+			clientId: "knowledge-client",
 			clientSecret: "client-secret-value",
 		},
 	);
@@ -115,7 +115,7 @@ const setup = async (
 		randomToken,
 		hashToken,
 		pkceChallenge: async (verifier: string) => `challenge-of-${verifier}`,
-		redirectUri: "https://facilitator.example.com/sso/oidc/callback",
+		redirectUri: "https://knowledge.example.com/sso/oidc/callback",
 	};
 	const started = await OpenIdConnectSignOnStart(startDeps, {
 		tenantId: "tenant-a",
@@ -132,7 +132,7 @@ const setup = async (
 		clock,
 		newSessionToken: () => "session-token",
 		hashToken,
-		redirectUri: "https://facilitator.example.com/sso/oidc/callback",
+		redirectUri: "https://knowledge.example.com/sso/oidc/callback",
 	};
 	return { completeDeps, identityProviders, sessions, clock, signOnRequests };
 };

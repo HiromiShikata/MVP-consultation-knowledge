@@ -198,7 +198,7 @@ describe("parseStripeWebhookEvent", () => {
 							subscription_details: {
 								subscription: "sub_a",
 								metadata: {
-									product: "meeting-facilitator",
+									product: "consultation-knowledge",
 									tenant_id: "tenant-a",
 								},
 							},
@@ -212,7 +212,7 @@ describe("parseStripeWebhookEvent", () => {
 		).toMatchObject({
 			type: "invoice.paid",
 			subscriptionId: "sub_a",
-			productKey: "meeting-facilitator",
+			productKey: "consultation-knowledge",
 			tenantId: "tenant-a",
 		});
 	});
@@ -228,7 +228,7 @@ describe("parseStripeWebhookEvent", () => {
 						id: "cs_1",
 						customer: "cus_a",
 						subscription: "sub_a",
-						metadata: { product: "meeting-facilitator", tenant_id: "tenant-a" },
+						metadata: { product: "consultation-knowledge", tenant_id: "tenant-a" },
 					},
 				},
 			}),
@@ -236,7 +236,7 @@ describe("parseStripeWebhookEvent", () => {
 			type: "checkout.session.completed",
 			customerId: "cus_a",
 			subscriptionId: "sub_a",
-			productKey: "meeting-facilitator",
+			productKey: "consultation-knowledge",
 			tenantId: "tenant-a",
 		});
 	});

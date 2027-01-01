@@ -11,7 +11,7 @@ const METADATA_NS = "urn:oasis:names:tc:SAML:2.0:metadata";
 
 const IDP_ENTITY_ID = "https://idp.example.test/entity";
 const SP_ENTITY_ID = "https://sp.example.test/metadata";
-const ACS_URL = "https://facilitator.example.test/sso/acs";
+const ACS_URL = "https://knowledge.example.test/sso/acs";
 const SSO_URL = "https://idp.example.test/sso";
 const REQUEST_ID = "_request-1";
 const RESPONSE_ID = "_response-1";

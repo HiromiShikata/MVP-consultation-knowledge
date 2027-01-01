@@ -25,7 +25,7 @@ import { createSsoRoutes, type SsoRouteDeps } from "./ssoRoutes";
 const startIso = "2026-12-28T00:00:00.000Z";
 const startSeconds = Date.parse(startIso) / 1000;
 const issuer = "https://idp.example.com";
-const clientId = "facilitator-client";
+const clientId = "knowledge-client";
 const samlEntityId = "https://saml.example.com/idp";
 const samlSsoUrl = "https://saml.example.com/sso";
 const certificatePem =
@@ -314,7 +314,7 @@ describe("OpenID Connect sign-on routes", () => {
 		const response = await callbackOidc(app, started.state);
 		expect(response.status).toBe(302);
 		expect(response.headers.get("location")).toBe(
-			`${origin}/a/meetings?q=&status=&organization=`,
+			`${origin}/t/a/consultations`,
 		);
 		const cookie = response.headers.get("set-cookie") ?? "";
 		expect(cookie).toContain("knowledge_session=session-1");
@@ -480,7 +480,7 @@ describe("SAML sign-on routes", () => {
 		const response = await postAcs(app, started.relayState);
 		expect(response.status).toBe(302);
 		expect(response.headers.get("location")).toBe(
-			`${origin}/a/meetings?q=&status=&organization=`,
+			`${origin}/t/a/consultations`,
 		);
 		expect(response.headers.get("set-cookie")).toContain(
 			"knowledge_session=session-1",

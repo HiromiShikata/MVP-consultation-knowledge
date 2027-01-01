@@ -115,7 +115,7 @@ describe("totp", () => {
 
 	it("builds an otpauth URI with the secret and issuer", () => {
 		const uri = otpAuthUri({
-			issuer: "Facilitator MVP",
+			issuer: "Consultation Knowledge MVP",
 			accountName: "aoyama.hanako@platform.example",
 			secretBase32: "MZXW6YTBOI",
 		});
@@ -123,10 +123,10 @@ describe("totp", () => {
 		expect(parsed.protocol).toBe("otpauth:");
 		expect(parsed.host).toBe("totp");
 		expect(parsed.searchParams.get("secret")).toBe("MZXW6YTBOI");
-		expect(parsed.searchParams.get("issuer")).toBe("Facilitator MVP");
+		expect(parsed.searchParams.get("issuer")).toBe("Consultation Knowledge MVP");
 		expect(parsed.searchParams.get("algorithm")).toBeNull();
 		expect(decodeURIComponent(parsed.pathname)).toBe(
-			"/Facilitator MVP:aoyama.hanako@platform.example",
+			"/Consultation Knowledge MVP:aoyama.hanako@platform.example",
 		);
 	});
 });

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
+import { apiRequest } from "../../../../adapter/repository/http/apiRequest";
 import {
 	AuthConfigContext,
 	paidSignUpOnAuthConfig,
@@ -17,7 +17,7 @@ export function AuthConfigProvider({
 	const [fetchedConfig, setFetchedConfig] = useState<AuthConfig | null>(null);
 	useEffect(() => {
 		if (fixedConfig !== undefined) return;
-		facilitatorApiClient<{
+		apiRequest<{
 			googleLogin?: boolean;
 			paidSignUpEnabled?: boolean;
 			paidSignUpInvited?: boolean;

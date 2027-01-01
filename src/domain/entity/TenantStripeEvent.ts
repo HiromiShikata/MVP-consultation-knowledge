@@ -1,4 +1,4 @@
-export const STRIPE_PRODUCT_KEY = "meeting-facilitator";
+export const STRIPE_PRODUCT_KEY = "consultation-knowledge";
 
 type StripeEventBinding = {
 	productKey: string | null;

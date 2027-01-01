@@ -89,7 +89,7 @@ describe("D1TenantContractRepository payment-state migration", () => {
 					contract,
 					nowIso: "2026-01-20T00:00:00.000Z",
 				}),
-			).toEqual({ meetingsAndBots: true, billingAndExport: true });
+			).toEqual({ consultationsAndQuestions: true, billingAndExport: true });
 		} finally {
 			database.close();
 		}
@@ -98,15 +98,15 @@ describe("D1TenantContractRepository payment-state migration", () => {
 	it.each([
 		{
 			status: "active",
-			access: { meetingsAndBots: true, billingAndExport: true },
+			access: { consultationsAndQuestions: true, billingAndExport: true },
 		},
 		{
 			status: "paymentFailed",
-			access: { meetingsAndBots: false, billingAndExport: true },
+			access: { consultationsAndQuestions: false, billingAndExport: true },
 		},
 		{
 			status: "cancelScheduled",
-			access: { meetingsAndBots: true, billingAndExport: true },
+			access: { consultationsAndQuestions: true, billingAndExport: true },
 		},
 	])(
 		"preserves the meaning of a legacy $status row",
