@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { UserLogin } from "../../../domain/usecase/UserLogin";
 import { UserLogout } from "../../../domain/usecase/UserLogout";
 import { TenantAuditLogRecord } from "../../../domain/usecase/TenantAuditLogRecord";
+import { allowLoginAttempt, RateLimitUnavailableError } from "./loginRateLimit";
 import { createAuth, errorResponse, readCookieToken, readJson } from "./auth";
 import type { KnowledgeDeps } from "./restTypes";
 
@@ -13,6 +14,19 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 
 	routes.post("/login", async (context) => {
 		const body = await readJson(context);
+		let allowed: boolean;
+		try {
+			allowed = await allowLoginAttempt(
+				deps.loginRateLimits,
+				context.req.header("cf-connecting-ip") ?? "unknown",
+				String(body.email ?? ""),
+			);
+		} catch (error) {
+			if (error instanceof RateLimitUnavailableError)
+				return errorResponse(context, "loginRateLimitUnavailable", 503);
+			throw error;
+		}
+		if (!allowed) return errorResponse(context, "tooManyLoginAttempts", 429);
 		const result = await UserLogin(
 			{
 				users: deps.users,

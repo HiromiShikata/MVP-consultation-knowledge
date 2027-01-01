@@ -22,3 +22,13 @@ bucket_name = "knowledge-foundation-objects"
 
 [triggers]
 crons = ["0 17 * * *"]
+
+[[ratelimits]]
+name = "LOGIN_IP_USER_LIMITER"
+namespace_id = "9500301"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_IP_LIMITER"
+namespace_id = "9500302"
+simple = { limit = 60, period = 60 }

@@ -136,7 +136,9 @@ export function makeApp(overrides: TestAppOverrides = {}) {
 		consultation: {},
 		consultationRepositories: {},
 		ai: new FixtureConsultationAi(),
-		loginRateLimits: overrides.loginRateLimits ?? { disabledForLocalDevelopment: true },
+		loginRateLimits: overrides.loginRateLimits ?? {
+			disabledForLocalDevelopment: true,
+		},
 		clock: { nowIso: () => "2026-12-28T00:00:00.000Z" },
 		newSessionToken: () => "session-token",
 		newInvitationToken: () => "invitation-token",

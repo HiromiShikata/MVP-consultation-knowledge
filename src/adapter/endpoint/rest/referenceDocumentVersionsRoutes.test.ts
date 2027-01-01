@@ -43,6 +43,7 @@ async function authenticatedApp() {
 		newInvitationToken: () => "invitation",
 		hashToken: async (value) => `hash:${value}`,
 		hashPassword: async (value) => `password:${value}`,
+		loginRateLimits: { disabledForLocalDevelopment: true },
 		verifyPassword: async (value, hashed) => hashed === `password:${value}`,
 	};
 	const app = new Hono();

@@ -201,6 +201,7 @@ function fixtureFor(
 		newInvitationToken: () => "unused",
 		hashToken: async (value: string) => `hash:${value}`,
 		hashPassword: async (value: string) => `password:${value}`,
+		loginRateLimits: { disabledForLocalDevelopment: true },
 		verifyPassword: async () => false,
 		consultationRepositories: {
 			consultations,

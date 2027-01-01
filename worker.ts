@@ -40,6 +40,7 @@ import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
 import { hashToken } from "./src/domain/usecase/tokenHash";
+import type { RateLimitBinding } from "./src/adapter/endpoint/rest/loginRateLimit";
 
 type Bindings = {
 	DB: D1Database;
@@ -49,6 +50,9 @@ type Bindings = {
 	AI_MODE?: string;
 	AI_DAILY_NEURON_LIMIT?: string;
 	NODE_ENV?: string;
+	LOGIN_IP_LIMITER?: RateLimitBinding;
+	LOGIN_IP_USER_LIMITER?: RateLimitBinding;
+	RATE_LIMITS_DISABLED_FOR_LOCAL_DEVELOPMENT?: string;
 };
 
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
@@ -126,6 +130,12 @@ export function createDeps(env: Bindings): AppDeps {
 		auditLogs: new D1TenantAuditLogRepository(env.DB),
 		clock: { nowIso: () => new Date().toISOString() },
 		newSessionToken: () => crypto.randomUUID(),
+		loginRateLimits: {
+			loginIp: env.LOGIN_IP_LIMITER,
+			loginIpUser: env.LOGIN_IP_USER_LIMITER,
+			disabledForLocalDevelopment:
+				env.RATE_LIMITS_DISABLED_FOR_LOCAL_DEVELOPMENT === "true",
+		},
 		newInvitationToken: () => crypto.randomUUID(),
 		hashToken,
 		hashPassword,

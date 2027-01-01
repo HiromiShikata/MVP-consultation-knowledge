@@ -4,7 +4,10 @@ import { makeApp, ownerUser, password } from "./testApp";
 
 const clientIp = "203.0.113.10";
 
-const bindingWith = (allowed: boolean, keys: string[] = []): RateLimitBinding => ({
+const bindingWith = (
+	allowed: boolean,
+	keys: string[] = [],
+): RateLimitBinding => ({
 	limit: async ({ key }) => {
 		keys.push(key);
 		return { success: allowed };
@@ -54,7 +57,9 @@ describe("POST /api/login rate limiting", () => {
 		const response = await app.request(loginRequest(ownerUser.email, password));
 		expect(response.status).toBe(status);
 		if (errorCode === null) {
-			expect(response.headers.get("set-cookie")?.startsWith("knowledge_session=")).toBe(true);
+			expect(
+				response.headers.get("set-cookie")?.startsWith("knowledge_session="),
+			).toBe(true);
 		} else {
 			expect(response.headers.get("set-cookie")).toBeNull();
 			expect(await response.json()).toEqual({ error: { code: errorCode } });

@@ -6,10 +6,7 @@ import {
 	type RateLimitBinding,
 } from "./loginRateLimit";
 
-const fakeBinding = (
-	allowed: boolean,
-	calls: string[],
-): RateLimitBinding => ({
+const fakeBinding = (allowed: boolean, calls: string[]): RateLimitBinding => ({
 	limit: async ({ key }) => {
 		calls.push(key);
 		return { success: allowed };
