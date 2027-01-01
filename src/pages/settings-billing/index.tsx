@@ -81,7 +81,7 @@ export default function SettingsBillingPage({
 				<BillingContractPanel
 					contract={billing.contract}
 					payments={billing.payments}
-					dataExportHref={`/${tenantSlug}/settings/data-export`}
+					dataExportHref={`/t/${tenantSlug}/settings/data-export`}
 					busy={busy}
 					onCancel={() => run(() => cancelBilling().then(reload))}
 					onWithdrawCancel={() =>
