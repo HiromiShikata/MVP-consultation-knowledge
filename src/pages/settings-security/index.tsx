@@ -12,12 +12,13 @@ import {
 	setupTwoFactor,
 	type TwoFactorStatus,
 } from "./adapter/repository/twoFactorApi";
+import { toTotpQrCodeDataUrl } from "./adapter/repository/totpQrCodeDataUrl";
 import { totpSecretFromOtpAuthUri } from "./domain/totpSecret";
 import { useDocumentTitle } from "../useDocumentTitle";
 
 export type SettingsSecurityPageProps = Record<string, never>;
 
-type Setup = { secret: string | null };
+type Setup = { secret: string | null; qrCodeDataUrl: string | null };
 
 type LoadView =
 	| { kind: "loading" }
@@ -48,7 +49,12 @@ export default function SettingsSecurityPage(
 				}
 				const { otpAuthUri } = await setupTwoFactor();
 				if (!active) return;
-				setSetup({ secret: totpSecretFromOtpAuthUri(otpAuthUri) });
+				setSetup({
+					secret: totpSecretFromOtpAuthUri(otpAuthUri),
+					qrCodeDataUrl: await toTotpQrCodeDataUrl(otpAuthUri).catch(
+						() => null,
+					),
+				});
 			})
 			.catch((error: unknown) => {
 				if (!active) return;
@@ -108,6 +114,7 @@ export default function SettingsSecurityPage(
 			)}
 			{!status.enabled && setup !== null && (
 				<TwoFactorSetupPanel
+					qrCodeDataUrl={setup.qrCodeDataUrl}
 					secret={setup.secret}
 					errorMessage={errorMessage}
 					onEnable={(code) => {
