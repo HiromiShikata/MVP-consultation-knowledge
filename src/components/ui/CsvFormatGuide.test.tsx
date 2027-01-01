@@ -19,7 +19,7 @@ describe("CsvFormatGuide", () => {
 		).toEqual(["組織名", "親の組織名"]);
 		expect(screen.getByRole("cell", { name: "例 業務支援部" })).toBeTruthy();
 		const link = screen.getByRole("link", {
-			name: "見本のファイルをダウンロード",
+			name: "記入例のファイルをダウンロード",
 		});
 		expect(link.getAttribute("download")).toBe("organizations-sample.csv");
 		expect(decodeURIComponent(link.getAttribute("href") ?? "")).toBe(
