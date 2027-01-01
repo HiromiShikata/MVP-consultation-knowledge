@@ -24,7 +24,7 @@ import { createQuestionRoutes, type QuestionRouteDeps } from "./questionRoutes";
 import { createReferenceDocumentRoutes } from "./referenceDocumentRoutes";
 import type { KnowledgeDeps } from "./restTypes";
 import { createRoleRoutes } from "./roleRoutes";
-import type { KnowledgeExtraDeps } from "./featureDeps";
+import { paidDepsOf, type KnowledgeExtraDeps } from "./featureDeps";
 import { mountFeatureRoutes, tenantUsageGateOf } from "./featureRoutes";
 import { registerTenantContractGate } from "./tenantContractAccessGate";
 import { createTenantRoutes } from "./tenantRoutes";
@@ -131,7 +131,11 @@ export type AppDeps = KnowledgeDeps &
 export function createKnowledgeApp(deps: AppDeps, extra?: KnowledgeExtraDeps) {
 	const app = new Hono();
 	const auth = createAuth(deps);
-	const usageDeps = { ...deps, tenantUsage: tenantUsageGateOf(extra) };
+	const paid = extra ? paidDepsOf(extra) : null;
+	const usageDeps = {
+		...deps,
+		tenantUsage: paid ? tenantUsageGateOf(extra) : undefined,
+	};
 
 	app.use("/api/*", async (context, next) => {
 		const mutation = auditMutationOf(context.req.method, context.req.path);
@@ -179,7 +183,8 @@ export function createKnowledgeApp(deps: AppDeps, extra?: KnowledgeExtraDeps) {
 		return context.text("Internal Server Error", 500);
 	});
 
-	if (extra) registerTenantContractGate(app, deps, extra.contracts, auth);
+	if (extra && paid)
+		registerTenantContractGate(app, deps, extra.contracts, auth);
 	app.route(
 		"/api",
 		createAuthRoutes({
