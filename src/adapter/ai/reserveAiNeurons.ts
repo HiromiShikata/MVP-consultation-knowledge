@@ -1,5 +1,4 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { readAccountNeuronUsage } from "./accountNeuronUsage";
 import {
 	parseDailyNeuronLimit,
 	type reserveNeuronBudget,
@@ -10,12 +9,9 @@ export type ReserveAiNeuronsInput = {
 	neurons: number;
 	now: string;
 	limitSetting: string | undefined;
-	accountId: string | undefined;
-	token: string | undefined;
 };
 
 export type ReserveAiNeuronsDeps = {
-	readAccountNeuronUsage: typeof readAccountNeuronUsage;
 	reserveNeuronBudget: typeof reserveNeuronBudget;
 	logError: (message: string, detail?: string) => void;
 };
@@ -24,7 +20,7 @@ export async function reserveAiNeurons(
 	input: ReserveAiNeuronsInput,
 	deps: ReserveAiNeuronsDeps,
 ): Promise<boolean> {
-	const { db, neurons, now, limitSetting, accountId, token } = input;
+	const { db, neurons, now, limitSetting } = input;
 	const limit = parseDailyNeuronLimit(limitSetting);
 	if (limitSetting !== undefined) {
 		const trimmed = limitSetting.trim();
@@ -37,20 +33,8 @@ export async function reserveAiNeurons(
 		}
 	}
 	if (limit === 0) return false;
-	if (!accountId || !token) {
-		deps.logError("AI account usage settings are missing");
-		return false;
-	}
 	try {
-		const accountNeurons = await deps.readAccountNeuronUsage(
-			accountId,
-			token,
-			now,
-		);
-		return await deps.reserveNeuronBudget(db, neurons, now, {
-			limit,
-			accountNeurons,
-		});
+		return await deps.reserveNeuronBudget(db, neurons, now, limit);
 	} catch (error) {
 		deps.logError(
 			"AI neuron budget reservation failed",

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createNodeSqliteDatabase } from "../repository/d1/nodeSqliteDatabase";
 
 async function budget() {
@@ -10,7 +10,6 @@ async function budget() {
 		"0001_foundation.sql",
 		"0002_consultation.sql",
 		"0009_neuron_reservations.sql",
-		"0010_neuron_reservation_time.sql",
 	]) {
 		const path = fileURLToPath(
 			new URL(`../../../migrations/${name}`, import.meta.url),
@@ -20,7 +19,7 @@ async function budget() {
 	return { sqlite, db: createNodeSqliteDatabase(sqlite) };
 }
 
-describe("configured account-wide AI budget", () => {
+describe("configured daily AI budget", () => {
 	it.each([
 		[undefined, 9000],
 		["0", 0],
@@ -35,193 +34,41 @@ describe("configured account-wide AI budget", () => {
 		const { parseDailyNeuronLimit } = await import("./neuronReservation");
 		expect(parseDailyNeuronLimit(value)).toBe(expected);
 	});
-	it("accounts for recent reservations in addition to the greater daily total", async () => {
+	it("refuses a reservation that would exceed the configured limit", async () => {
 		const { reserveNeuronBudget } = await import("./neuronReservation");
 		const { sqlite, db } = await budget();
 		try {
-			expect(
-				await reserveNeuronBudget(db, 100, "2026-12-30T10:00:00.000Z", {
-					limit: 1000,
-					accountNeurons: 0,
-				}),
-			).toBe(true);
-			expect(
-				await reserveNeuronBudget(db, 40, "2026-12-30T10:50:00.000Z", {
-					limit: 1000,
-					accountNeurons: 0,
-				}),
-			).toBe(true);
-			expect(
-				await reserveNeuronBudget(db, 61, "2026-12-30T11:00:00.000Z", {
-					limit: 1000,
-					accountNeurons: 900,
-				}),
-			).toBe(false);
-			expect(
-				await reserveNeuronBudget(db, 60, "2026-12-30T11:00:00.000Z", {
-					limit: 1000,
-					accountNeurons: 900,
-				}),
-			).toBe(true);
+			const now = "2026-12-30T10:00:00.000Z";
+			expect(await reserveNeuronBudget(db, 600, now, 1000)).toBe(true);
+			expect(await reserveNeuronBudget(db, 401, now, 1000)).toBe(false);
+			expect(await reserveNeuronBudget(db, 400, now, 1000)).toBe(true);
 		} finally {
 			sqlite.close();
 		}
 	});
-	it("blocks concurrent reservations against the same account total", async () => {
+	it("allows only one of two concurrent reservations that together exceed the limit", async () => {
 		const { reserveNeuronBudget } = await import("./neuronReservation");
 		const { sqlite, db } = await budget();
 		try {
-			const call = () =>
-				reserveNeuronBudget(db, 60, "2026-12-30T11:00:00.000Z", {
-					limit: 1000,
-					accountNeurons: 900,
-				});
-			expect(
-				(await Promise.all([call(), call()])).filter(Boolean),
-			).toHaveLength(1);
+			const now = "2026-12-30T10:00:00.000Z";
+			const results = await Promise.all([
+				reserveNeuronBudget(db, 600, now, 1000),
+				reserveNeuronBudget(db, 600, now, 1000),
+			]);
+			expect(results.filter(Boolean)).toHaveLength(1);
 		} finally {
 			sqlite.close();
 		}
 	});
-	it("blocks when the configured budget is zero", async () => {
+	it("blocks every reservation when the configured limit is zero", async () => {
 		const { reserveNeuronBudget } = await import("./neuronReservation");
 		const { sqlite, db } = await budget();
 		try {
 			expect(
-				await reserveNeuronBudget(db, 1, "2026-12-30T11:00:00.000Z", {
-					limit: 0,
-				}),
+				await reserveNeuronBudget(db, 0.1, "2026-12-30T10:00:00.000Z", 0),
 			).toBe(false);
 		} finally {
 			sqlite.close();
 		}
-	});
-});
-
-describe("Cloudflare account usage query", () => {
-	it("rejects a full page that may omit further groups", async () => {
-		const { readAccountNeuronUsage } = await import("./accountNeuronUsage");
-		const data = {
-			data: {
-				viewer: {
-					accounts: [
-						{
-							aiInferenceAdaptiveGroups: Array.from({ length: 10000 }, () => ({
-								sum: { totalNeurons: 1 },
-							})),
-						},
-					],
-				},
-			},
-		};
-		await expect(
-			readAccountNeuronUsage(
-				"account",
-				"secret",
-				"2026-12-30T12:00:00.000Z",
-				vi
-					.fn()
-					.mockResolvedValue(
-						new Response(JSON.stringify(data), { status: 200 }),
-					),
-			),
-		).rejects.toThrow();
-	});
-
-	it("queries the UTC day and sums all returned groups", async () => {
-		const { readAccountNeuronUsage } = await import("./accountNeuronUsage");
-		const fetcher = vi.fn().mockResolvedValue(
-			new Response(
-				JSON.stringify({
-					data: {
-						viewer: {
-							accounts: [
-								{
-									aiInferenceAdaptiveGroups: [
-										{ sum: { totalNeurons: 500 } },
-										{ sum: { totalNeurons: 20.5 } },
-									],
-								},
-							],
-						},
-					},
-				}),
-				{ status: 200 },
-			),
-		);
-		expect(
-			await readAccountNeuronUsage(
-				"account-id",
-				"secret-token",
-				"2026-12-30T12:34:56.000Z",
-				fetcher,
-			),
-		).toBe(520.5);
-		const [url, options] = fetcher.mock.calls[0];
-		expect(url).toBe("https://api.cloudflare.com/client/v4/graphql");
-		expect(JSON.stringify(options)).toContain("2026-12-30T00:00:00.000Z");
-		expect(JSON.stringify(options)).toContain("aiInferenceAdaptiveGroups");
-		expect(JSON.stringify(options)).toContain("totalNeurons");
-	});
-	it("accepts the response shape of a read-only query with the errors field null", async () => {
-		const { readAccountNeuronUsage } = await import("./accountNeuronUsage");
-		const fetcher = vi.fn().mockResolvedValue(
-			new Response(
-				JSON.stringify({
-					data: {
-						viewer: {
-							accounts: [
-								{
-									aiInferenceAdaptiveGroups: [
-										{ sum: { totalNeurons: 1234.5 } },
-									],
-								},
-							],
-						},
-					},
-					errors: null,
-				}),
-				{ status: 200 },
-			),
-		);
-		expect(
-			await readAccountNeuronUsage(
-				"example-account-id",
-				"example-token",
-				"2026-12-31T06:00:00.000Z",
-				fetcher,
-			),
-		).toBe(1234.5);
-	});
-	it.each([
-		new Response("error", { status: 500 }),
-		new Response(JSON.stringify({ errors: [{ message: "denied" }] }), {
-			status: 200,
-		}),
-		new Response(JSON.stringify({ data: { viewer: { accounts: [] } } }), {
-			status: 200,
-		}),
-		new Response(
-			JSON.stringify({
-				data: {
-					viewer: {
-						accounts: [
-							{ aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: -1 } }] },
-						],
-					},
-				},
-			}),
-			{ status: 200 },
-		),
-	])("rejects unsuccessful and malformed responses", async (response) => {
-		const { readAccountNeuronUsage } = await import("./accountNeuronUsage");
-		await expect(
-			readAccountNeuronUsage(
-				"account-id",
-				"secret-token",
-				"2026-12-30T12:00:00.000Z",
-				vi.fn().mockResolvedValue(response),
-			),
-		).rejects.toThrow();
 	});
 });

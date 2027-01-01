@@ -19,10 +19,7 @@ afterEach(() => {
 async function setup(limit: string) {
 	const h = createConsultationAppHarness();
 	await h.seed();
-	for (const migration of [
-		"0009_neuron_reservations.sql",
-		"0010_neuron_reservation_time.sql",
-	])
+	for (const migration of ["0009_neuron_reservations.sql"])
 		h.sqlite.exec(
 			readFileSync(
 				fileURLToPath(
@@ -109,7 +106,7 @@ async function setup(limit: string) {
 	return { ...h, env, run, request };
 }
 
-describe("saved data and failed account usage lookup", () => {
+describe("saved data after the daily limit is reached", () => {
 	it.each(["0", "1"])(
 		"keeps saved data readable with budget %s",
 		async (limit) => {
@@ -118,12 +115,9 @@ describe("saved data and failed account usage lookup", () => {
 				if (limit === "1")
 					h.sqlite
 						.prepare(
-							"INSERT INTO ai_neuron_reservations (utc_day, neurons, reserved_at) VALUES (?, 1, ?)",
+							"INSERT INTO ai_neuron_reservations (utc_day, neurons) VALUES (?, 1)",
 						)
-						.run(
-							`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
-							new Date().toISOString(),
-						);
+						.run(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
 				const blocked = await h.request(
 					"/questions/44444444-4444-4444-8444-444444444444",
 					"PUT",
@@ -153,25 +147,4 @@ describe("saved data and failed account usage lookup", () => {
 			}
 		},
 	);
-	it("does not run AI when the account usage lookup fails", async () => {
-		const h = await setup("9000");
-		try {
-			h.env.AI_ACCOUNT_USAGE_ACCOUNT_ID = "account";
-			h.env.AI_ACCOUNT_USAGE_TOKEN = "secret";
-			const fetcher = vi
-				.fn()
-				.mockResolvedValue(new Response("unavailable", { status: 503 }));
-			vi.stubGlobal("fetch", fetcher);
-			const response = await h.request(
-				"/questions/33333333-3333-4333-8333-333333333333",
-				"PUT",
-				{ text: "Question?" },
-			);
-			expect(response.status).toBe(503);
-			expect(fetcher).toHaveBeenCalledTimes(1);
-			expect(h.run).not.toHaveBeenCalled();
-		} finally {
-			h.sqlite.close();
-		}
-	});
 });

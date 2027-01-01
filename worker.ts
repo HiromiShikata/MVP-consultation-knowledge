@@ -35,7 +35,6 @@ import {
 	parseConsultationAiMode,
 } from "./src/adapter/ai/createConsultationAi";
 import { reserveNeuronBudget } from "./src/adapter/ai/neuronReservation";
-import { readAccountNeuronUsage } from "./src/adapter/ai/accountNeuronUsage";
 import { reserveAiNeurons } from "./src/adapter/ai/reserveAiNeurons";
 import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
@@ -49,8 +48,6 @@ type Bindings = {
 	AI?: { run: WorkersAiRun };
 	AI_MODE?: string;
 	AI_DAILY_NEURON_LIMIT?: string;
-	AI_ACCOUNT_USAGE_ACCOUNT_ID?: string;
-	AI_ACCOUNT_USAGE_TOKEN?: string;
 	NODE_ENV?: string;
 };
 
@@ -94,11 +91,8 @@ function createDeps(env: Bindings): AppDeps {
 									neurons,
 									now: new Date().toISOString(),
 									limitSetting: env.AI_DAILY_NEURON_LIMIT,
-									accountId: env.AI_ACCOUNT_USAGE_ACCOUNT_ID,
-									token: env.AI_ACCOUNT_USAGE_TOKEN,
 								},
 								{
-									readAccountNeuronUsage,
 									reserveNeuronBudget,
 									logError: (message, detail) => console.error(message, detail),
 								},
