@@ -283,10 +283,8 @@ export function isPaidOnlyRoute(route: AppRoute): boolean {
 	}
 }
 
-export function isPasswordResetOrPaidRoute(route: AppRoute): boolean {
-	return (
-		route.screen === "passwordReset" || route.screen === "settingsSecurity"
-	);
+export function isSecurityOrPaidRoute(route: AppRoute): boolean {
+	return route.screen === "settingsSecurity";
 }
 
 export function isContractExemptRoute(route: AppRoute): boolean {
@@ -302,8 +300,12 @@ export function routeGateOf(
 	route: AppRoute,
 	flags: FeatureFlags | null,
 ): RouteGate {
+	if (route.screen === "passwordReset") {
+		if (flags === null) return "loading";
+		return flags.passwordResetEnabled ? "show" : "notFound";
+	}
 	const paid = isPaidOnlyRoute(route);
-	const passwordOrPaid = isPasswordResetOrPaidRoute(route);
+	const passwordOrPaid = isSecurityOrPaidRoute(route);
 	if (!paid && !passwordOrPaid) return "show";
 	if (flags === null) return "loading";
 	if (paid) return flags.paidSignUpEnabled ? "show" : "notFound";

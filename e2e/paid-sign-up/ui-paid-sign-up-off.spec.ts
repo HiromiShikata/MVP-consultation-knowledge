@@ -17,6 +17,9 @@ test("with paid sign-up off, the sign-up screens are not found and the login scr
 	await page.goto("/sign-up");
 	await expect(page.getByText("ページが見つかりません")).toBeVisible();
 	await capture(page, "sign-up-off");
+
+	await page.goto("/password-reset");
+	await expect(page.getByText("ページが見つかりません")).toBeVisible();
 });
 
 test("with paid sign-up off, the paid settings screens are not found", async ({

@@ -14,6 +14,7 @@ import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 function isPlainNotFoundWhenFlagOff(route: AppRoute): boolean {
 	return (
 		route.screen === "pricing" ||
+		route.screen === "passwordReset" ||
 		route.screen === "signUp" ||
 		route.screen === "termsDocument" ||
 		route.screen === "settingsSso"

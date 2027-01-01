@@ -116,4 +116,20 @@ describe("AppRouter on the password reset screen", () => {
 		).toBeGreaterThan(0);
 		expect(screen.queryByText("ページが見つかりません")).toBeNull();
 	});
+
+	it("shows the plain not-found text when only the paid flag is on", async () => {
+		stubApi(json(flagsOn));
+		renderAt("/password-reset");
+		expect(
+			await screen.findByText("ページが見つかりません"),
+		).toBeInTheDocument();
+		expect(screen.queryByText("パスワードの再設定")).toBeNull();
+	});
+
+	it("shows the loading text before the auth config is loaded", () => {
+		stubApi(new Promise<Response>(() => undefined));
+		renderAt("/password-reset");
+		expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
+		expect(screen.queryByText("ページが見つかりません")).toBeNull();
+	});
 });

@@ -4,6 +4,7 @@ import { parseAppRoute, routeGateOf } from "./appRoute";
 const on = { paidSignUpEnabled: true, passwordResetEnabled: true };
 const off = { paidSignUpEnabled: false, passwordResetEnabled: false };
 const resetOnly = { paidSignUpEnabled: false, passwordResetEnabled: true };
+const paidOnly = { paidSignUpEnabled: true, passwordResetEnabled: false };
 
 describe("parseAppRoute: paid and security screens", () => {
 	it.each([
@@ -32,6 +33,8 @@ describe("routeGateOf", () => {
 		{ path: "/t/kakuu/settings/security", flags: resetOnly, gate: "show" },
 		{ path: "/password-reset", flags: off, gate: "notFound" },
 		{ path: "/password-reset", flags: resetOnly, gate: "show" },
+		{ path: "/password-reset", flags: paidOnly, gate: "notFound" },
+		{ path: "/password-reset", flags: null, gate: "loading" },
 		{ path: "/t/kakuu/home", flags: null, gate: "show" },
 	])("$path with flags $flags is $gate", ({ path, flags, gate }) => {
 		expect(routeGateOf(parseAppRoute(path, ""), flags)).toBe(gate);
