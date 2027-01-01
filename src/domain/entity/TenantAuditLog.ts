@@ -44,6 +44,8 @@ export const TENANT_AUDIT_ACTIONS = [
 	"signIn",
 	"twoFactorEnable",
 	"twoFactorDisable",
+	"passwordReset",
+	"backupCodeUse",
 	"tenantDataPurge",
 ] as const;
 export type TenantAuditAction = (typeof TENANT_AUDIT_ACTIONS)[number];

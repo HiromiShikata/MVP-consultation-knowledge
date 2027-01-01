@@ -85,6 +85,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 		const newPassword = String(body.newPassword ?? "");
 		if (newPassword.length < 8)
 			return errorResponse(context, "passwordTooShort");
+		const email = String(body.email ?? "");
 		const result = await UserPasswordResetConfirm(
 			{
 				users: deps.users,
@@ -95,12 +96,27 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 				hashPassword: deps.hashPassword,
 			},
 			{
-				email: String(body.email ?? ""),
+				email,
 				code: String(body.code ?? ""),
 				newPassword,
 			},
 		);
 		if (!result.ok) return errorResponse(context, "invalidCredentials", 401);
+		if (deps.tenantAudit) {
+			const [user] = (await deps.users.findAllByEmail(email)).filter(
+				(candidate) => candidate.status === "active",
+			);
+			if (user)
+				await deps.tenantAudit(
+					tenantAuditEntry(context, {
+						tenantId: user.tenantId,
+						userId: user.id,
+						action: "passwordReset",
+						targetType: "user",
+						targetId: user.id,
+					}),
+				);
+		}
 		return context.json({ ok: true });
 	});
 
