@@ -4,10 +4,16 @@ import { UserLogout } from "../../../domain/usecase/UserLogout";
 import { TenantAuditLogRecord } from "../../../domain/usecase/TenantAuditLogRecord";
 import { createAuth, errorResponse, readCookieToken, readJson } from "./auth";
 import type { KnowledgeDeps } from "./restTypes";
+import {
+	UserLoginChallengeCreate,
+	type LoginChallengeDependencies,
+} from "../../../domain/usecase/UserLoginChallengeCreate";
 
 export const SESSION_COOKIE_NAME = "knowledge_session";
 
-export function createAuthRoutes(deps: KnowledgeDeps) {
+export function createAuthRoutes(
+	deps: KnowledgeDeps & { loginChallenge?: LoginChallengeDependencies },
+) {
 	const routes = new Hono();
 	const auth = createAuth(deps);
 
@@ -23,6 +29,14 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 				hashToken: deps.hashToken,
 				verifyPassword: deps.verifyPassword,
 				isSuperAdmin: auth.userIsSuperAdmin,
+				secondFactorChallenge: deps.loginChallenge
+					? (user) =>
+							UserLoginChallengeCreate(
+								deps.loginChallenge as LoginChallengeDependencies,
+								user.id,
+								user.tenantId,
+							)
+					: undefined,
 			},
 			{
 				email: String(body.email ?? ""),
@@ -30,6 +44,12 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 			},
 		);
 		if (!result.ok) return errorResponse(context, result.reason);
+		if ("challengeToken" in result)
+			return context.json({
+				ok: true,
+				twoFactorRequired: true,
+				challengeToken: result.challengeToken,
+			});
 		await deps.users.recordLastLogin(result.userId, deps.clock.nowIso());
 		const user = await deps.users.findById(result.userId);
 		if (user)
