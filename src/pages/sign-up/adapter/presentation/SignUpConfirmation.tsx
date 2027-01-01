@@ -48,7 +48,7 @@ function contractRows(plan: SignUpPlan) {
 		},
 		{
 			label: "データの保持",
-			value: "契約終了の90日後に削除、それまでエクスポート可",
+			value: "契約終了の90日後に削除、それまで書き出し可",
 		},
 	];
 }

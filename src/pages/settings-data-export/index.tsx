@@ -12,7 +12,7 @@ import { dataExportStateOf } from "./domain/TenantDataExportView";
 import { useDocumentTitle } from "../useDocumentTitle";
 
 export default function SettingsDataExportPage() {
-	useDocumentTitle("データのエクスポート");
+	useDocumentTitle("データの書き出し");
 	const { items, failure, reload } = useDataExportRead();
 	const { billing, failure: billingFailure } = useBillingRead();
 	const me = useAppShellMe();
@@ -27,7 +27,7 @@ export default function SettingsDataExportPage() {
 		billingFailure instanceof ApiError && billingFailure.status === 403;
 	return (
 		<>
-			<PageHeading title="データのエクスポート" />
+			<PageHeading title="データの書き出し" />
 			{failure !== null && <Alert>{apiFailureMessage(failure)}</Alert>}
 			{errorMessage !== null && <Alert>{errorMessage}</Alert>}
 			{billingFailure !== null && !billingForbidden && (
