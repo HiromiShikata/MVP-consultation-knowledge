@@ -25,6 +25,7 @@ import {
 	retryDelayMs,
 	type QueuedItem,
 } from "../../domain/sendQueue";
+import { recordingFailureMessage } from "./recordingFailureMessage";
 import { createRecordingOutbox } from "./recordingOutbox";
 import { LiveRecorder } from "./liveRecorder";
 
@@ -37,13 +38,6 @@ const toPassageRow = (passage: PassageItem) => ({
 	speakerName: passage.speaker?.name ?? null,
 	text: passage.maskedText,
 });
-
-const errorText = (error: unknown) =>
-	error instanceof ApiError
-		? `送信できませんでした（${error.code ?? error.status}）`
-		: error instanceof Error
-			? error.message
-			: "処理できませんでした";
 
 export function useConsultationRecording(
 	consultationId: string,
@@ -140,7 +134,9 @@ export function useConsultationRecording(
 			current.writes = current.writes
 				.then(() => current.outbox.put(item))
 				.then(() => flushNow())
-				.catch((error: unknown) => setErrorMessage(errorText(error)));
+				.catch((error: unknown) =>
+					setErrorMessage(recordingFailureMessage(error)),
+				);
 		},
 		[flushNow],
 	);
@@ -159,7 +155,7 @@ export function useConsultationRecording(
 					setLoadPhase("forbidden");
 				else if (error instanceof ApiError && error.status === 404)
 					setLoadPhase("notFound");
-				else setErrorMessage(errorText(error));
+				else setErrorMessage(recordingFailureMessage(error));
 			});
 		return () => {
 			active = false;
@@ -249,7 +245,7 @@ export function useConsultationRecording(
 			});
 		} catch (error) {
 			recorder.stop();
-			setErrorMessage(errorText(error));
+			setErrorMessage(recordingFailureMessage(error));
 			setPhase("failed");
 			return;
 		}
@@ -320,7 +316,7 @@ export function useConsultationRecording(
 			setPhase("finished");
 			navigateInApp(consultationPath(tenantSlug, consultationId));
 		} catch (error) {
-			setErrorMessage(errorText(error));
+			setErrorMessage(recordingFailureMessage(error));
 			setPhase("failed");
 		}
 	}, [consultationId, detail, flushNow, sendItem, tenantSlug]);
