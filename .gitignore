@@ -6,3 +6,4 @@ playwright-report/
 .wrangler/
 e2e/auth-state.json
 .storybook/storybook.lock
+.wrangler.deploy.toml

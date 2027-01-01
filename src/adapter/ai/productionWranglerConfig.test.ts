@@ -6,7 +6,7 @@ import { createDeps } from "../../../worker";
 import { reserveAiNeurons } from "./reserveAiNeurons";
 
 const configText = readFileSync(
-	fileURLToPath(new URL("../../../wrangler.toml", import.meta.url)),
+	fileURLToPath(new URL("../../../wrangler.production.toml", import.meta.url)),
 	"utf8",
 );
 

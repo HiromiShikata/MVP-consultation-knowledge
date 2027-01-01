@@ -1,5 +1,5 @@
-# Production configuration. Default for every wrangler command; local commands pass --config wrangler.local.toml.
-# Replace database_id with the D1 database ID of the production environment before deploying.
+# Production configuration. Never used directly: scripts/deploy-production.mjs (npm run deploy:production)
+# writes a temporary copy with database_id set from the D1_DATABASE_ID environment variable.
 name = "mvp-consultation-knowledge"
 main = "worker.ts"
 compatibility_date = "2026-12-25"
