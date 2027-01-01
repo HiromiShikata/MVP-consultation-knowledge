@@ -7,6 +7,9 @@ export const PERMISSION_KEYS = [
 	"manageReferenceDocuments",
 	"manageUsersAndOrganizations",
 	"manageTenantSettings",
+	"manageContract",
+	"exportTenantData",
+	"manageIdentityProvider",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -18,4 +21,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
 	manageReferenceDocuments: "資料の管理",
 	manageUsersAndOrganizations: "利用者と組織の管理",
 	manageTenantSettings: "テナントの設定",
+	manageContract: "契約と支払いを管理する",
+	exportTenantData: "テナントのデータをエクスポートする",
+	manageIdentityProvider: "SSO を設定する",
 };
