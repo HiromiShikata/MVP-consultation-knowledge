@@ -22,7 +22,6 @@ const session = {
 	permissions: ["manageContract", "exportTenantData", "manageIdentityProvider"],
 };
 
-// Answers the auth config and the session; every other request is refused so a page cannot load silently.
 function stubApi(authConfig: Promise<Response> | Response) {
 	vi.stubGlobal(
 		"fetch",

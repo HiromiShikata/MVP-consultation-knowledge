@@ -24,7 +24,6 @@ const sessionWith = (permissions: PermissionKey[]) => ({
 	permissions,
 });
 
-// Every request other than the session is refused, so the page under test renders only the shell and its state.
 function stubSession(permissions: PermissionKey[]) {
 	const fetchMock = vi.fn((input: RequestInfo | URL) => {
 		if (String(input) === "/api/me")

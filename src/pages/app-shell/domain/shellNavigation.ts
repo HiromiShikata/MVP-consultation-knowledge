@@ -60,7 +60,6 @@ export function shellNavigationItems({
 }): ShellNavigationItem[] {
 	const anyOf = (required: readonly PermissionKey[]) =>
 		required.some((permission) => permissions.includes(permission));
-	// The settings menu also opens for a user who can see at least one settings tab (for example the login-only usage and security tabs).
 	const settingsTabs = settingsTabItems({
 		tenantSlug,
 		permissions,
