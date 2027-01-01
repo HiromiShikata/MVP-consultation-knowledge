@@ -225,6 +225,9 @@ export async function createKnowledgeExtraDeps(
 				secretKey,
 				requiredValueOf(env, "APP_BASE_URL"),
 			),
+			hashCode: await createCodeHmacHasher(
+				requiredValueOf(env, "CODE_HASH_KEY"),
+			),
 		};
 	}
 
