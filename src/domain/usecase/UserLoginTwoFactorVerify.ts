@@ -22,6 +22,7 @@ type Dependencies = {
 	newSessionToken: () => string;
 	secretKey: CryptoKey;
 	onBackupCodeUsed?: (user: User) => Promise<void>;
+	isSuperAdmin: (user: { id: string; tenantId: string }) => Promise<boolean>;
 };
 
 export async function UserLoginTwoFactorVerify(
@@ -61,7 +62,7 @@ export async function UserLoginTwoFactorVerify(
 		(await deps.tenants.list()).find((value) => value.id === user.tenantId) ??
 		null;
 	if (!tenant) return invalid;
-	if (tenant.status === "stopped")
+	if (tenant.status === "stopped" && !(await deps.isSuperAdmin(user)))
 		return { ok: false as const, reason: "tenantStopped" as const };
 	if (user.status === "suspended")
 		return { ok: false as const, reason: "userSuspended" as const };

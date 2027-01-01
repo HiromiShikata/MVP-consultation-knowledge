@@ -80,6 +80,7 @@ const setup = async (factor: Partial<UserTwoFactorAuthentication> = {}) => {
 				return `hash:${value}`;
 			},
 			newSessionToken: () => "session-token",
+			isSuperAdmin: async () => false,
 			secretKey,
 		},
 	};

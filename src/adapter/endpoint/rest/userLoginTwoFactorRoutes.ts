@@ -23,6 +23,7 @@ export type UserLoginTwoFactorRouteDeps = {
 	hashToken: (value: string) => Promise<string>;
 	newSessionToken: () => string;
 	secretKey: CryptoKey | null;
+	isSuperAdmin: (user: { id: string; tenantId: string }) => Promise<boolean>;
 };
 
 function readChallengeToken(context: Context, bodyToken: unknown) {
@@ -62,6 +63,7 @@ export function createUserLoginTwoFactorRoutes(
 				hashToken: deps.hashToken,
 				newSessionToken: deps.newSessionToken,
 				secretKey,
+				isSuperAdmin: deps.isSuperAdmin,
 			},
 			{ challengeToken, code: String(body.code ?? "") },
 		);

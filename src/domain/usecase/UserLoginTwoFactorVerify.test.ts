@@ -70,6 +70,7 @@ const setup = async (
 		tenants: new InMemoryTenantRepository(options.tenants ?? [tenant]),
 		sessions,
 		newSessionToken: () => "session-token",
+		isSuperAdmin: async () => false,
 		secretKey,
 	};
 	return {
