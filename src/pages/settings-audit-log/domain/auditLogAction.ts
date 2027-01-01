@@ -39,6 +39,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 	identityProviderUpdate: "SSO の設定を更新",
 	twoFactorEnable: "二要素認証を設定",
 	twoFactorDisable: "二要素認証を解除",
+	passwordReset: "パスワードを再設定",
+	backupCodeUse: "予備のコードでサインイン",
 	tenantDataPurge: "契約終了後のデータを削除",
 	signIn: "サインイン",
 };
