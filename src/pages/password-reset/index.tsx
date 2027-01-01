@@ -19,7 +19,18 @@ export default function PasswordResetPage(_props: PasswordResetPageProps) {
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [requestSent, setRequestSent] = useState(false);
 	const [completed, setCompleted] = useState(false);
-	const [link] = useState(() => passwordResetLinkValues(window.location.hash));
+	const [link, setLink] = useState(() =>
+		passwordResetLinkValues(window.location.hash),
+	);
+
+	useEffect(() => {
+		const onHashChange = () => {
+			const next = passwordResetLinkValues(window.location.hash);
+			if (next !== null) setLink(next);
+		};
+		window.addEventListener("hashchange", onHashChange);
+		return () => window.removeEventListener("hashchange", onHashChange);
+	}, []);
 
 	useEffect(() => {
 		if (link === null) return;
@@ -33,6 +44,7 @@ export default function PasswordResetPage(_props: PasswordResetPageProps) {
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
 			<PasswordResetForm
+				key={link === null ? "no-link" : `${link.email}\n${link.code}`}
 				initialEmail={link?.email}
 				initialCode={link?.code}
 				requestErrorMessage={requestErrorMessage}
