@@ -82,7 +82,7 @@ test("with paid sign-up on, a company reaches the final confirmation after verif
 	const nowSeconds = Math.floor(Date.now() / 1000);
 	const webhook = signedStripeWebhook(
 		checkoutCompletedEvent({
-			eventId: `evt_e2e_checkout_${checkoutSessionId}`,
+			eventId: `evt_${account.slug}_checkout`,
 			session,
 			nowSeconds,
 		}),

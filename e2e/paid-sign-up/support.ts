@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 type ScreenshotViewport = { label: "pc" | "sp"; width: number; height: number };
 
@@ -112,4 +112,77 @@ export const signedStripeWebhook = (
 			"stripe-signature": `t=${nowSeconds},v1=${signature}`,
 		},
 	};
+};
+
+export const stripeInvoiceEvent = (input: {
+	eventId: string;
+	type: "invoice.paid" | "invoice.payment_failed";
+	invoiceId: string;
+	subscriptionId: string;
+	tenantId: string;
+	amountDueYen: number;
+	periodStartSeconds: number;
+	periodEndSeconds: number;
+	createdSeconds: number;
+}) => ({
+	id: input.eventId,
+	object: "event",
+	type: input.type,
+	created: input.createdSeconds,
+	data: {
+		object: {
+			id: input.invoiceId,
+			object: "invoice",
+			amount_due: input.amountDueYen,
+			lines: {
+				data: [
+					{
+						period: {
+							start: input.periodStartSeconds,
+							end: input.periodEndSeconds,
+						},
+					},
+				],
+			},
+			parent: {
+				type: "subscription_details",
+				subscription_details: {
+					subscription: input.subscriptionId,
+					metadata: { product: stripeProductKey, tenant_id: input.tenantId },
+				},
+			},
+		},
+	},
+});
+
+export const stripeSubscriptionDeletedEvent = (input: {
+	eventId: string;
+	subscriptionId: string;
+	tenantId: string;
+	currentPeriodEndSeconds: number;
+	createdSeconds: number;
+}) => ({
+	id: input.eventId,
+	object: "event",
+	type: "customer.subscription.deleted",
+	created: input.createdSeconds,
+	data: {
+		object: {
+			id: input.subscriptionId,
+			object: "subscription",
+			metadata: { product: stripeProductKey, tenant_id: input.tenantId },
+			items: { data: [{ current_period_end: input.currentPeriodEndSeconds }] },
+		},
+	},
+});
+
+export const postStripeEvent = async (
+	request: APIRequestContext,
+	event: Record<string, unknown>,
+) => {
+	const response = await request.post(
+		"/api/stripe/webhook",
+		signedStripeWebhook(event, Math.floor(Date.now() / 1000)),
+	);
+	expect(response.status(), "the webhook is accepted").toBe(200);
 };

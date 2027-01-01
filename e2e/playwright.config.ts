@@ -60,7 +60,7 @@ const localConfig = (): PlaywrightTestConfig => {
 			},
 			{
 				name: "paid-sign-up-on",
-				testMatch: /paid-sign-up\/ui-paid-sign-up-on\.spec\.ts$/,
+				testMatch: /paid-sign-up\/ui-.*-on\.spec\.ts$/,
 				use: {
 					browserName: "chromium",
 					baseURL: onURL,
