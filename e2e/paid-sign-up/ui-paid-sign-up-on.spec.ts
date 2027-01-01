@@ -93,5 +93,6 @@ test("with paid sign-up on, a company reaches the final confirmation after verif
 
 	await page.goto(`/t/${account.slug}/consultations`);
 	await expect(page.getByRole("heading", { name: "相談一覧" })).toBeVisible();
+	await expect(page.getByText("相談はまだありません")).toBeVisible();
 	await capture(page, "consultations-on");
 });
