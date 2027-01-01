@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { D1TenantContractRepository } from "../../repository/d1/D1TenantContractRepository";
+import { createKnowledgeApp, type AppDeps } from "./createKnowledgeApp";
 import {
 	createConsultationAppHarness,
+	ids,
 	sessionTokens,
 } from "./consultationAppHarness";
+import type { KnowledgeExtraDeps } from "./featureDeps";
 import { makeApp, ownerUser, password } from "./testApp";
 
 const login = async (app: ReturnType<typeof makeApp>) => {
@@ -40,6 +46,44 @@ describe("paid sign-up flag off", () => {
 		await harness.seed();
 		const list = await harness.request("/consultations", {
 			token: sessionTokens.aoki,
+		});
+		expect(list.status).toBe(200);
+	});
+
+	it("keeps the consultation list at 200 when a contract row is payment failed, because the contract gate is not registered", async () => {
+		const harness = createConsultationAppHarness();
+		harness.sqlite.exec(
+			readFileSync(
+				fileURLToPath(
+					new URL(
+						"../../../../migrations/0013_tenant_contracts_and_payments.sql",
+						import.meta.url,
+					),
+				),
+				"utf8",
+			),
+		);
+		await harness.seed();
+		const contracts = new D1TenantContractRepository(harness.db);
+		await contracts.save({
+			tenantId: ids.tenant,
+			planId: "standard",
+			status: "paymentFailed",
+			currentPeriodStartIso: null,
+			currentPeriodEndIso: null,
+			cancelRequestedAtIso: null,
+			deletionScheduledAtIso: null,
+			stripeCustomerId: null,
+			stripeSubscriptionId: null,
+			lastStripeEventAtIso: null,
+		});
+		const app = createKnowledgeApp(
+			{ ...harness.deps, consultationRepositories: {} } as unknown as AppDeps,
+			{ contracts } as unknown as KnowledgeExtraDeps,
+		);
+
+		const list = await app.request("/api/consultations", {
+			headers: { cookie: `knowledge_session=${sessionTokens.aoki}` },
 		});
 		expect(list.status).toBe(200);
 	});
