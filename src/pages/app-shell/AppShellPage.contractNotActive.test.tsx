@@ -107,3 +107,84 @@ describe("AppShellPage when the product API refuses the contract", () => {
 		).toBeGreaterThanOrEqual(2);
 	});
 });
+
+const billingWithContract = (status: "paymentFailed" | "ended") => ({
+	contract: {
+		status,
+		planId: "standard",
+		currentPeriodStartIso: "2026-12-01T00:00:00.000Z",
+		currentPeriodEndIso: "2026-12-31T00:00:00.000Z",
+		cancelRequestedAtIso: null,
+		deletionScheduledAtIso:
+			status === "ended" ? "2027-02-01T00:00:00.000Z" : null,
+		monthlyAmountIncludingTaxYen: 0,
+		monthlyAmountExcludingTaxYen: 0,
+		usage: {
+			utcMonth: "2026-12",
+			recordingSeconds: 0,
+			recordingLimitSeconds: 0,
+			questionCount: 0,
+			questionLimitCount: 0,
+		},
+	},
+	payments: [],
+});
+
+function stubSessionAndBilling(
+	permissions: PermissionKey[],
+	billing: ReturnType<typeof billingWithContract>,
+) {
+	const fetchMock = vi.fn((input: RequestInfo | URL) => {
+		if (String(input) === "/api/me")
+			return Promise.resolve(json(sessionWith(permissions)));
+		if (String(input) === "/api/billing") return Promise.resolve(json(billing));
+		return Promise.reject(new Error(`unexpected request ${String(input)}`));
+	});
+	vi.stubGlobal("fetch", fetchMock);
+	return fetchMock;
+}
+
+describe("AppShellPage shows why the tenant is stopped to a contract manager", () => {
+	it("shows the payment failure screen when the contract is payment-failed", async () => {
+		stubSessionAndBilling(
+			["manageContract"],
+			billingWithContract("paymentFailed"),
+		);
+		render(<AppShellPage route={homeRoute} />);
+		await screen.findByText("カクユウ");
+		act(() => {
+			window.dispatchEvent(new Event(CONTRACT_NOT_ACTIVE_EVENT));
+		});
+		expect(
+			await screen.findByRole("heading", { name: "お支払いを確認できません" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("契約が有効ではありません")).toBeNull();
+	});
+
+	it("shows the ended contract screen when the contract has ended", async () => {
+		stubSessionAndBilling(["manageContract"], billingWithContract("ended"));
+		render(<AppShellPage route={homeRoute} />);
+		await screen.findByText("カクユウ");
+		act(() => {
+			window.dispatchEvent(new Event(CONTRACT_NOT_ACTIVE_EVENT));
+		});
+		expect(
+			await screen.findByRole("heading", { name: "契約期間が終了しました" }),
+		).toBeInTheDocument();
+	});
+
+	it("keeps the plain notice for a user without the contract permission even when the contract is stopped", async () => {
+		stubSessionAndBilling([], billingWithContract("paymentFailed"));
+		render(<AppShellPage route={homeRoute} />);
+		await screen.findByText("カクユウ");
+		act(() => {
+			window.dispatchEvent(new Event(CONTRACT_NOT_ACTIVE_EVENT));
+		});
+		expect(
+			await screen.findByText("契約が有効ではありません"),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("heading", { name: "お支払いを確認できません" }),
+		).toBeNull();
+	});
+});

@@ -34,8 +34,15 @@ export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
 ]);
 export const paidSignUpSwitchName = "PAID_SIGN_UP_ENABLED";
-export const requiredDeploySecretNames = (paidSignUpEnabled) =>
-	paidSignUpEnabled
+// Same rule as the worker (src/adapter/config/paidSignUpConfig.ts): only true, 1 and invited enable sign-up.
+const paidSignUpModeOf = (value) => {
+	if (value === true || value === "true" || value === "1") return "true";
+	if (value === "invited") return "invited";
+	return null;
+};
+export const requiredDeploySecretNames = (paidSignUpEnabled) => {
+	const mode = paidSignUpModeOf(paidSignUpEnabled);
+	return mode !== null
 		? [
 				"SECRET_ENCRYPTION_KEY",
 				"CODE_HASH_KEY",
@@ -44,24 +51,23 @@ export const requiredDeploySecretNames = (paidSignUpEnabled) =>
 				"OPERATOR_EMAIL",
 				"STRIPE_SECRET_KEY",
 				"STRIPE_WEBHOOK_SECRET",
-				...(paidSignUpEnabled === "invited"
-					? [paidSignUpInvitedSecretName]
-					: []),
+				...(mode === "invited" ? [paidSignUpInvitedSecretName] : []),
 			]
 		: [];
+};
 export function missingRequiredEnvironmentNames({
 	registeredNames,
 	paidSignUpEnabled,
 }) {
-	const required = paidSignUpEnabled
-		? [
-				...alwaysRequiredEnvironmentNames,
-				...paidSignUpRequiredEnvironmentNames,
-				...(paidSignUpEnabled === "invited"
-					? [paidSignUpInvitedSecretName]
-					: []),
-			]
-		: [];
+	const mode = paidSignUpModeOf(paidSignUpEnabled);
+	const required =
+		mode !== null
+			? [
+					...alwaysRequiredEnvironmentNames,
+					...paidSignUpRequiredEnvironmentNames,
+					...(mode === "invited" ? [paidSignUpInvitedSecretName] : []),
+				]
+			: [];
 	const registered = new Set(registeredNames);
 	return required.filter((name) => !registered.has(name));
 }

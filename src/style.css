@@ -223,6 +223,14 @@ label {
 	padding: var(--space-3);
 	background: var(--color-surface);
 }
+h1,
+h2,
+h3,
+.ui-card p,
+.ui-alert {
+	word-break: auto-phrase;
+	text-wrap: pretty;
+}
 .ui-table {
 	width: 100%;
 	border-collapse: collapse;
@@ -269,6 +277,7 @@ label {
 }
 .ui-label-value-row dt {
 	color: var(--color-text-muted);
+	white-space: nowrap;
 }
 .ui-label-value-row dd {
 	margin: 0;
@@ -276,7 +285,9 @@ label {
 	max-width: 75%;
 	text-align: right;
 	font-weight: 700;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
+	word-break: auto-phrase;
+	text-wrap: pretty;
 }
 .ui-progress-caption {
 	display: flex;

@@ -8,7 +8,7 @@ import {
 import { isContractExemptRoute, type AppRoute } from "./domain/appRoute";
 import { CONTRACT_NOT_ACTIVE_EVENT } from "../../adapter/repository/http/contractNotActive";
 import { SESSION_CHANGED_EVENT } from "./domain/sessionChanged";
-import ContractNotActiveNotice from "./adapter/presentation/ContractNotActiveNotice";
+import ContractStoppedRoute from "./ContractStoppedRoute";
 import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 import {
 	shellNavigationItems,
@@ -194,8 +194,10 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 				/>
 			)}
 			{contractStopped && !isContractExemptRoute(route) ? (
-				<ContractNotActiveNotice
-					canManageContract={session.permissions.includes("manageContract")}
+				<ContractStoppedRoute
+					tenantName={session.tenantName}
+					tenantSlug={session.tenantSlug}
+					permissions={session.permissions}
 					billingHref={`/t/${session.tenantSlug}/settings/billing`}
 				/>
 			) : settingsKey === null ||
