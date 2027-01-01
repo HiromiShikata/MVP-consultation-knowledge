@@ -10,6 +10,7 @@ import type {
 import type { OrganizationViewScope } from "../consultation/consultationVisibility";
 import type { ConsultationAi } from "./consultationPorts";
 import type { Clock } from "./adapter-interface/repository";
+import type { TenantMonthlyUsageGate } from "./tenantMonthlyUsageLimit";
 
 export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
 	| {
@@ -129,6 +130,7 @@ export type QuestionPorts = {
 	ai: ConsultationAi;
 	clock: Clock;
 	newId: () => string;
+	tenantUsage?: TenantMonthlyUsageGate;
 	questions: {
 		findById(tenantId: string, id: string): Promise<Question | null>;
 		listByAsker(

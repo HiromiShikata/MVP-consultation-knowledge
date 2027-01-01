@@ -14,6 +14,10 @@ import {
 } from "../consultation/consultationVisibility";
 import { oneCandidatePerText, rankEvidence } from "../question/questionRules";
 import { loadQuestionDetail, type QuestionDetailView } from "./questionDetail";
+import {
+	addTenantQuestionCount,
+	refundTenantQuestionCount,
+} from "./tenantMonthlyUsageLimit";
 import type {
 	EvidenceCandidate,
 	QuestionAiUsageRecord,
@@ -27,7 +31,12 @@ export type QuestionAskResult =
 	| { status: "conflict" }
 	| { status: "notFound" }
 	| { status: "aiUnavailable" }
-	| { status: "aiDailyLimit" };
+	| { status: "aiDailyLimit" }
+	| {
+			status: "monthlyUsageLimitReached";
+			limitKind: "recordingSeconds" | "questionCount";
+			resetAtIso: string;
+	  };
 
 type AskInput = { questionId: string; text: string };
 
@@ -73,17 +82,44 @@ export async function questionAsk(
 			detail: await loadQuestionDetail(ports, caller, existing),
 		};
 	}
+	const countNowIso = ports.clock.nowIso();
+	let counted = false;
+	if (ports.tenantUsage) {
+		const outcome = await addTenantQuestionCount(ports.tenantUsage, {
+			tenantId: caller.tenantId,
+			nowIso: countNowIso,
+		});
+		if (outcome.counted && outcome.status === "limitReached")
+			return {
+				status: "monthlyUsageLimitReached",
+				limitKind: outcome.limitKind,
+				resetAtIso: outcome.resetAtIso,
+			};
+		counted = outcome.counted;
+	}
+	const refund = async (): Promise<void> => {
+		if (counted && ports.tenantUsage)
+			await refundTenantQuestionCount(ports.tenantUsage, {
+				tenantId: caller.tenantId,
+				nowIso: countNowIso,
+			});
+	};
 	const embedded = await ports.ai.embed({
 		texts: [input.text],
 		subject: { kind: "question", id: input.questionId },
 	});
-	if (embedded.status === "failed")
+	if (embedded.status === "failed") {
+		await refund();
 		return {
 			status:
 				embedded.reason === "dailyLimit" ? "aiDailyLimit" : "aiUnavailable",
 		};
+	}
 	const questionVector = embedded.vectors[0];
-	if (questionVector === undefined) return { status: "aiUnavailable" };
+	if (questionVector === undefined) {
+		await refund();
+		return { status: "aiUnavailable" };
+	}
 
 	const question: Question = {
 		id: input.questionId,
@@ -156,11 +192,13 @@ export async function questionAsk(
 			evidence,
 			subject: { kind: "question", id: input.questionId },
 		});
-		if (answered.status === "failed")
+		if (answered.status === "failed") {
+			await refund();
 			return {
 				status:
 					answered.reason === "dailyLimit" ? "aiDailyLimit" : "aiUnavailable",
 			};
+		}
 		const answerModelId = modelIdOf(ports, ports.ai.modelIds.answer);
 		usage.push({
 			id: ports.newId(),

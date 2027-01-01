@@ -125,3 +125,36 @@ export async function addTenantQuestionCount(
 		resetAtIso: nextUtcMonthResetIso(input.nowIso),
 	};
 }
+
+export async function addTenantRecordingSecondsOnce(
+	gate: TenantMonthlyUsageGate,
+	input: {
+		tenantId: string;
+		nowIso: string;
+		recordingId: string;
+		recordingSeconds: number;
+	},
+): Promise<{ counted: boolean }> {
+	const limit = await countedLimitOf(gate, input.tenantId);
+	if (limit === null) return { counted: false };
+	await gate.usages.addRecordingSecondsOnce({
+		tenantId: input.tenantId,
+		utcMonth: toUtcMonth(new Date(input.nowIso)),
+		recordingId: input.recordingId,
+		recordingSeconds: input.recordingSeconds,
+		countedAtIso: input.nowIso,
+	});
+	return { counted: true };
+}
+
+export async function refundTenantQuestionCount(
+	gate: TenantMonthlyUsageGate,
+	input: { tenantId: string; nowIso: string },
+): Promise<void> {
+	await gate.usages.subtractWithFloor({
+		tenantId: input.tenantId,
+		utcMonth: toUtcMonth(new Date(input.nowIso)),
+		recordingSecondsDelta: 0,
+		questionCountDelta: 1,
+	});
+}

@@ -19,12 +19,14 @@ import {
 	parseQuestionText,
 } from "../../../domain/question/questionRules";
 import { createAuth, errorResponse, readJson } from "./auth";
+import type { TenantMonthlyUsageGate } from "../../../domain/usecase/tenantMonthlyUsageLimit";
 import type { KnowledgeDeps } from "./restTypes";
 
 export type QuestionRouteDeps = {
 	ai: ConsultationAi;
 	newId: () => string;
 	questionRepositories: Pick<QuestionPorts, "questions" | "evidence">;
+	tenantUsage?: TenantMonthlyUsageGate;
 };
 
 const DEFAULT_PAGE_LIMIT = 20;
@@ -59,6 +61,7 @@ export function createQuestionRoutes(deps: KnowledgeDeps & QuestionRouteDeps) {
 		ai: deps.ai,
 		clock: deps.clock,
 		newId: deps.newId,
+		tenantUsage: deps.tenantUsage,
 		...deps.questionRepositories,
 	};
 
@@ -141,6 +144,17 @@ export function createQuestionRoutes(deps: KnowledgeDeps & QuestionRouteDeps) {
 				return errorResponse(context, "aiUnavailable", 503);
 			case "aiDailyLimit":
 				return errorResponse(context, "aiDailyLimit", 503);
+			case "monthlyUsageLimitReached":
+				return context.json(
+					{
+						error: {
+							code: "monthlyUsageLimitReached",
+							limitKind: outcome.limitKind,
+							resetAtIso: outcome.resetAtIso,
+						},
+					},
+					403,
+				);
 		}
 	});
 
