@@ -406,9 +406,9 @@ describe("POST /billing/checkout", () => {
 					productKey: "consultation-knowledge",
 					priceId: "price_standard",
 					successUrl:
-						"https://example.test/acme/settings/billing?checkout=success",
+						"https://example.test/t/acme/settings/billing?checkout=success",
 					cancelUrl:
-						"https://example.test/acme/settings/billing?checkout=cancel",
+						"https://example.test/t/acme/settings/billing?checkout=cancel",
 					idempotencyKey: "id-1",
 				},
 			},
@@ -570,7 +570,7 @@ describe("POST /billing/portal", () => {
 				name: "createPortalSession",
 				input: {
 					customerId: "cus_tenant-a",
-					returnUrl: "https://example.test/acme/settings/billing",
+					returnUrl: "https://example.test/t/acme/settings/billing",
 				},
 			},
 		]);

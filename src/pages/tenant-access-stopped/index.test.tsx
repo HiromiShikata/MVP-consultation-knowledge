@@ -189,7 +189,7 @@ describe("tenant access stopped page for a user with manageContract", () => {
 		renderPage(endedStop, MANAGER);
 		expect(
 			await screen.findByRole("link", { name: "データをエクスポート" }),
-		).toHaveAttribute("href", "/kakuu/settings/data-export");
+		).toHaveAttribute("href", "/t/kakuu/settings/data-export");
 	});
 });
 
@@ -293,7 +293,7 @@ describe("tenant access stopped page when a payment is being confirmed", () => {
 		);
 		await waitFor(() =>
 			expect(assign).toHaveBeenCalledWith(
-				"/kakuu/settings/billing?checkout=success",
+				"/t/kakuu/settings/billing?checkout=success",
 			),
 		);
 	});
