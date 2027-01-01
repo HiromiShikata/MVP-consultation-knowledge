@@ -14,11 +14,11 @@ describe("CancelConfirmDialog", () => {
 			/>,
 		);
 		expect(screen.getByText("契約を解約しますか")).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				/自動更新を停止します。期間末まで利用できます。返金はありません。/,
-			),
-		).toBeInTheDocument();
+		expect(screen.getByText("自動更新")).toBeInTheDocument();
+		expect(screen.getByText("停止")).toBeInTheDocument();
+		expect(screen.getByText("使える最後の日")).toBeInTheDocument();
+		expect(screen.getByText("2026年12月31日")).toBeInTheDocument();
+		expect(screen.getByText(/返金はありません。/)).toBeInTheDocument();
 	});
 
 	it("calls onConfirm from 解約を確定 and onBack from 戻る", () => {

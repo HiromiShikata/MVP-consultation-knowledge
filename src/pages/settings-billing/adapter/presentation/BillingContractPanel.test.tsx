@@ -37,8 +37,10 @@ describe("BillingContractPanel", () => {
 			<BillingContractPanel contract={contract({})} payments={[]} {...h} />,
 		);
 		expect(screen.getByText("契約中")).toBeInTheDocument();
-		expect(screen.getByText("20.4 / 30 時間")).toBeInTheDocument();
-		expect(screen.getByText("残り 9.6 時間")).toBeInTheDocument();
+		expect(screen.getByText("今月の録音 20.4 / 30 時間")).toBeInTheDocument();
+		expect(
+			screen.getByRole("progressbar", { name: "録音時間の利用状況" }),
+		).toHaveAttribute("aria-valuetext", "今月の録音 20.4 / 30 時間");
 		expect(screen.getByText("2027年1月1日")).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "解約する" }),
