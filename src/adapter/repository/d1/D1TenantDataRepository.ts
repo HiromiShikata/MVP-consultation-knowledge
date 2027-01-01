@@ -5,7 +5,10 @@ import {
 	TENANT_OWNED_TABLES,
 	TENANT_STORED_OBJECT_COLUMNS,
 } from "../../../domain/entity/TenantDataTable";
-import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
+import type {
+	TenantDataRepository,
+	TenantDataRow,
+} from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
 
 const scopeOf = (table: string): string => {
@@ -27,6 +30,14 @@ export class D1TenantDataRepository implements TenantDataRepository {
 			.bind(nowIso)
 			.all<{ tenant_id: string }>();
 		return result.results.map((row) => row.tenant_id);
+	}
+
+	async listRows(tenantId: string, table: string): Promise<TenantDataRow[]> {
+		const result = await this.db
+			.prepare(`SELECT * FROM ${table} WHERE ${scopeOf(table)}`)
+			.bind(tenantId)
+			.all<TenantDataRow>();
+		return result.results;
 	}
 
 	async listObjectKeys(tenantId: string): Promise<string[]> {
