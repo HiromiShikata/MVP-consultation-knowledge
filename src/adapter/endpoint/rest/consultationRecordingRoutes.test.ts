@@ -24,6 +24,8 @@ import {
 	validWavBytes,
 	type RecordingPortsState,
 } from "../../../domain/usecase/consultationRecordingTestDoubles";
+import type { UtcMonth } from "../../../domain/entity/TenantMonthlyUsage";
+import type { TenantMonthlyUsageGate } from "../../../domain/usecase/tenantMonthlyUsageLimit";
 import {
 	createConsultationRecordingRoutes,
 	type ConsultationRecordingDeps,
@@ -126,6 +128,7 @@ async function sha256Hex(bytes: Uint8Array) {
 
 function setup(
 	decisions: ("granted" | "declined" | "pending")[] = ["granted"],
+	tenantUsage?: TenantMonthlyUsageGate,
 ) {
 	const state: RecordingPortsState = emptyRecordingState();
 	seedConsultationWithParticipants(state, decisions, {
@@ -174,6 +177,7 @@ function setup(
 		verifyPassword: async (value: string, hashed: string) =>
 			hashed === `password:${value}`,
 		consultationRepositories: recordingPortsOf(state),
+		tenantUsage,
 	};
 	const app = new Hono().route("/api", createConsultationRecordingRoutes(deps));
 	const call = (actor: User | null, path: string, init: RequestInit = {}) =>
@@ -543,5 +547,57 @@ describe("GET media (E13, E14)", () => {
 		expect(
 			(await call(viewer, `${recordingPath}/screen-captures/1`)).status,
 		).toBe(403);
+	});
+});
+
+describe("monthly usage limit on recordings", () => {
+	const limitReachedGate = (
+		recordingSeconds: number,
+	): TenantMonthlyUsageGate => ({
+		usages: {
+			findByTenantAndMonth: async () => ({
+				tenantId: tenant.id,
+				utcMonth: "2027-01" as UtcMonth,
+				recordingSeconds,
+				questionCount: 0,
+			}),
+			addWithinLimit: async () => ({ outcome: "limitExceeded" }),
+		},
+		hasContract: async () => true,
+		limit: { recordingSeconds: 600, questionCount: 3 },
+	});
+
+	it("refuses a new recording with 403 and the reset time once the monthly recording limit is reached", async () => {
+		const { call } = setup(["granted"], limitReachedGate(600));
+		const response = await call(recorder, recordingPath, liveStart);
+		expect(response.status).toBe(403);
+		const body = (await response.json()) as {
+			error: { code: string; limitKind: string; resetAtIso: string };
+		};
+		expect(body.error).toEqual({
+			code: "monthlyUsageLimitReached",
+			limitKind: "recordingSeconds",
+			resetAtIso: "2027-01-01T00:00:00.000Z",
+		});
+	});
+
+	it("refuses the first audio chunk of a recording at the limit with 403", async () => {
+		const { call } = setup(["granted"], limitReachedGate(600));
+		const bytes = new Uint8Array([1, 2, 3]);
+		const response = await call(recorder, `${recordingPath}/audio-chunks/1`, {
+			method: "PUT",
+			headers: {
+				"content-type": "audio/wav",
+				"x-chunk-sha256": await sha256Hex(bytes),
+			},
+			body: bytes,
+		});
+		expect(response.status).toBe(403);
+	});
+
+	it("starts a recording normally while the flag is off (no gate)", async () => {
+		const { call } = setup(["granted"]);
+		const response = await call(recorder, recordingPath, liveStart);
+		expect(response.status).toBe(201);
 	});
 });
