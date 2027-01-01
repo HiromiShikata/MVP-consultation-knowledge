@@ -3,6 +3,10 @@
 	gap: var(--space-3);
 }
 
+.form-stack + .form-stack {
+	margin-top: var(--space-3);
+}
+
 .form-separator {
 	display: flex;
 	align-items: center;
