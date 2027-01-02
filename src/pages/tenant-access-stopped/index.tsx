@@ -14,6 +14,17 @@ import { useBillingRead } from "../settings-billing/adapter/repository/useBillin
 import TenantAccessStoppedScreen from "./adapter/presentation/TenantAccessStoppedScreen";
 import { useDocumentTitle } from "../useDocumentTitle";
 
+const stopTitleOf = (kind: TenantAccessStop["kind"]) => {
+	switch (kind) {
+		case "awaitingPayment":
+			return "お支払いが必要です";
+		case "paymentFailed":
+			return "お支払いを確認できません";
+		case "ended":
+			return "契約期間が終了しました";
+	}
+};
+
 const checkoutInProgressMessage =
 	"お支払いの手続きを準備中です。しばらくしてから、もう一度お試しください";
 
@@ -30,13 +41,7 @@ export default function TenantAccessStoppedPage({
 	permissions: readonly PermissionKey[];
 	stop: TenantAccessStop | null;
 }) {
-	useDocumentTitle(
-		stop === null
-			? ""
-			: stop.kind === "ended"
-				? "契約期間が終了しました"
-				: "お支払いを確認できません",
-	);
+	useDocumentTitle(stop === null ? "" : stopTitleOf(stop.kind));
 	if (stop === null) return <>{children}</>;
 	const deletionScheduledLabel =
 		stop.deletionScheduledAtIso === null

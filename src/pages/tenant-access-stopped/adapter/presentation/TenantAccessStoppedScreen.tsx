@@ -12,6 +12,38 @@ import "./TenantAccessStoppedScreen.css";
 
 const contactValue = `「${PERMISSION_LABELS.manageContract}」権限のある担当者`;
 
+const copyOf = (
+	kind: TenantAccessStopKind,
+	deletionScheduledLabel: string | null,
+) => {
+	switch (kind) {
+		case "awaitingPayment":
+			return {
+				badge: "お支払い前",
+				heading: "お支払いが必要です",
+				body: "お支払いが完了すると、録音と質問を利用できます。",
+				action: "お支払いに進む",
+			};
+		case "paymentFailed":
+			return {
+				badge: "利用停止中",
+				heading: "お支払いを確認できません",
+				body: "カードの支払いが完了していません。カードを更新して支払うと、利用を再開します。",
+				action: "お支払い方法を確認",
+			};
+		case "ended":
+			return {
+				badge: "契約終了",
+				heading: "契約期間が終了しました",
+				body:
+					deletionScheduledLabel === null
+						? "データをエクスポートできる期限があります。"
+						: `データは${deletionScheduledLabel}までエクスポートできます。`,
+				action: null,
+			};
+	}
+};
+
 export default function TenantAccessStoppedScreen({
 	kind,
 	tenantName,
@@ -36,6 +68,7 @@ export default function TenantAccessStoppedScreen({
 	onStartCheckout?: (planId: string) => void;
 }) {
 	const ended = kind === "ended";
+	const copy = copyOf(kind, deletionScheduledLabel);
 	const retention = ended
 		? deletionScheduledLabel === null
 			? []
@@ -52,8 +85,10 @@ export default function TenantAccessStoppedScreen({
 	return (
 		<div className="access-stopped">
 			<Card>
-				<Badge tone="danger">{ended ? "契約終了" : "利用停止中"}</Badge>
-				<h1>{ended ? "契約期間が終了しました" : "お支払いを確認できません"}</h1>
+				<Badge tone="danger">{copy.badge}</Badge>
+				<h1>{copy.heading}</h1>
+				<p>{copy.body}</p>
+				{!canManageContract && <p>契約の管理者に確認してください。</p>}
 				{errorMessage !== null && <Alert>{errorMessage}</Alert>}
 				<LabelValueList
 					items={[
@@ -69,7 +104,7 @@ export default function TenantAccessStoppedScreen({
 					)}
 					{canManageContract && !ended && (
 						<Button disabled={busy} onClick={onOpenPortal}>
-							お支払い方法を確認
+							{copy.action}
 						</Button>
 					)}
 					{canManageContract && ended && planId !== null && (

@@ -1,4 +1,4 @@
 export type TenantAccessStop = {
-	kind: "paymentFailed" | "ended";
+	kind: "awaitingPayment" | "paymentFailed" | "ended";
 	deletionScheduledAtIso: string | null;
 };

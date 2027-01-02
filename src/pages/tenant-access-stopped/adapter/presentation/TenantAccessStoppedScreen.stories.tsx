@@ -14,6 +14,15 @@ const meta = {
 	component: TenantAccessStoppedScreen,
 };
 export default meta;
+export const AwaitingPayment = { args: { ...shared, kind: "awaitingPayment" } };
+export const AwaitingPaymentWithoutPermission = {
+	args: {
+		...shared,
+		kind: "awaitingPayment",
+		canManageContract: false,
+		planId: null,
+	},
+};
 export const PaymentFailed = { args: { ...shared, kind: "paymentFailed" } };
 export const PaymentFailedWithoutPermission = {
 	args: {

@@ -22,6 +22,7 @@ export const Default = {
 		errorMessage: null,
 		busy: false,
 		onSubmit: () => undefined,
+		tenantUrlPrefix: "https://kakuu.example.com/t/",
 	},
 };
 
@@ -32,6 +33,7 @@ export const Empty = {
 		errorMessage: null,
 		busy: false,
 		onSubmit: () => undefined,
+		tenantUrlPrefix: "https://kakuu.example.com/t/",
 	},
 };
 
@@ -42,6 +44,7 @@ export const WithError = {
 		errorMessage: "パスワードは8文字以上で入力してください",
 		busy: false,
 		onSubmit: () => undefined,
+		tenantUrlPrefix: "https://kakuu.example.com/t/",
 	},
 };
 
@@ -52,5 +55,6 @@ export const Sending = {
 		errorMessage: null,
 		busy: true,
 		onSubmit: () => undefined,
+		tenantUrlPrefix: "https://kakuu.example.com/t/",
 	},
 };

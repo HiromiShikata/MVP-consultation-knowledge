@@ -16,6 +16,7 @@ export type SignUpAccountFormProps = {
 	errorMessage: string | null;
 	busy: boolean;
 	onSubmit: () => void;
+	tenantUrlPrefix: string;
 };
 
 export default function SignUpAccountForm({
@@ -24,6 +25,7 @@ export default function SignUpAccountForm({
 	errorMessage,
 	busy,
 	onSubmit,
+	tenantUrlPrefix,
 }: SignUpAccountFormProps) {
 	return (
 		<SectionCard title="申込み">
@@ -55,7 +57,10 @@ export default function SignUpAccountForm({
 						value={values.slug}
 						onChange={(event) => onFieldChange("slug", event.target.value)}
 					/>
-					<span className="sign-up-slug-path">/{values.slug}</span>
+					<span className="sign-up-slug-path">
+						{tenantUrlPrefix}
+						{values.slug}
+					</span>
 				</div>
 				<Label htmlFor="sign-up-name">お名前</Label>
 				<Input
@@ -97,7 +102,14 @@ export default function SignUpAccountForm({
 						利用規約
 					</a>
 					<a href="/privacy" target="_blank" rel="noopener noreferrer">
-						プライバシー
+						プライバシーポリシー
+					</a>
+					<a
+						href="/legal/commercial-transactions"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						特定商取引法に基づく表示
 					</a>
 				</nav>
 			</form>

@@ -110,6 +110,7 @@ function SignUpAccountStep() {
 				errorMessage={errorMessage}
 				busy={busy}
 				onSubmit={onSubmit}
+				tenantUrlPrefix={`https://${location.host}/t/`}
 			/>
 		</PublicPageLayout>
 	);

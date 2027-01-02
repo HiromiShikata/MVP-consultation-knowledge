@@ -10,6 +10,7 @@ export function TenantAccessStopFind(
 		case "cancelScheduled":
 			return null;
 		case "awaitingPayment":
+			return { kind: "awaitingPayment", deletionScheduledAtIso: null };
 		case "paymentFailed":
 			return { kind: "paymentFailed", deletionScheduledAtIso: null };
 		case "ended":
