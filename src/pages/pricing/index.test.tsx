@@ -219,3 +219,48 @@ describe("pricing page states", () => {
 		});
 	}
 });
+
+describe("pricing page plan description", () => {
+	const FIRST_SENTENCE =
+		"相談の会話を画面と音声で記録し、確認済みの記録と資料を根拠に質問へ答えます。";
+	const SECOND_SENTENCE =
+		"回答の根拠は、元の記録の該当箇所を開いて確かめられます。";
+
+	it("shows both sentences in one paragraph above the price block", async () => {
+		stubPlanFetch(() =>
+			Promise.resolve(
+				planResponse({
+					including: 54780,
+					excluding: 49800,
+					minutes: 2550,
+				}),
+			),
+		);
+		render(<PricingPage productName={PRODUCT_NAME} />);
+		const price = await screen.findByText("54,780円");
+		const paragraph = screen.getByText(new RegExp(FIRST_SENTENCE));
+		expect(paragraph.tagName).toBe("P");
+		expect(paragraph.textContent).toBe(`${FIRST_SENTENCE}${SECOND_SENTENCE}`);
+		expect(paragraph.textContent).not.toMatch(/見本|試作|\d/);
+		expect(
+			paragraph.compareDocumentPosition(price) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+});
+
+describe("pricing page with sign-up closed", () => {
+	it("shows the closed message and neither the description nor the sign-up control", async () => {
+		stubPlanFetch(() => Promise.resolve(new Response("{}", { status: 404 })));
+		render(<PricingPage productName={PRODUCT_NAME} />);
+		expect(
+			await screen.findByText("お申込みは受け付けていません"),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText(/相談の会話を画面と音声で記録し/),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("link", { name: "申込む" }),
+		).not.toBeInTheDocument();
+	});
+});
