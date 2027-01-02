@@ -26,7 +26,7 @@ describe("tenantAccessStopKindOf", () => {
 		{ contract: withStatus("active"), expected: null },
 		{ contract: withStatus("cancelScheduled"), expected: null },
 		{ contract: withStatus("paymentFailed"), expected: "paymentFailed" },
-		{ contract: withStatus("awaitingPayment"), expected: "paymentFailed" },
+		{ contract: withStatus("awaitingPayment"), expected: "awaitingPayment" },
 		{ contract: withStatus("ended"), expected: "ended" },
 	])("contract $contract.status gives $expected", ({ contract, expected }) => {
 		expect(tenantAccessStopKindOf(contract)).toBe(expected);

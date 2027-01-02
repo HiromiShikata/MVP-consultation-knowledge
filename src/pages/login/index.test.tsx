@@ -173,8 +173,7 @@ describe("two-factor login", () => {
 
 describe("login page sign-up and SSO sections", () => {
 	const follows = (from: Element, to: Element) =>
-		(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-		0;
+		(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 	it("puts the sign-up link under the はじめての方 heading and the SSO form under the SSO heading", () => {
 		renderPage({
@@ -210,7 +209,9 @@ describe("login page sign-up and SSO sections", () => {
 			expect(
 				screen.queryByRole("heading", { name: "SSO でログイン" }),
 			).toBeNull();
-			expect(screen.queryByRole("heading", { name: "はじめての方" })).toBeNull();
+			expect(
+				screen.queryByRole("heading", { name: "はじめての方" }),
+			).toBeNull();
 			expect(screen.queryByRole("link", { name: "新しく申し込む" })).toBeNull();
 		},
 	);
