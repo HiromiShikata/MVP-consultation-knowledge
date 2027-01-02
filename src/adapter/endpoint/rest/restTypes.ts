@@ -67,6 +67,7 @@ export const ERROR_STATUS: Record<string, ContentfulStatusCode> = {
 	invalidEmail: 422,
 	emailAlreadyRegistered: 409,
 	tooManyLoginAttempts: 429,
+	loginClientAddressUnavailable: 503,
 	loginRateLimitUnavailable: 503,
 };
 

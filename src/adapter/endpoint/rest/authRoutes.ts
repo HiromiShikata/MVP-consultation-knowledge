@@ -22,7 +22,17 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 	routes.post("/login", async (context) => {
 		const body = await readJson(context);
 		const email = String(body.email ?? "");
-		const clientAddress = context.req.header("cf-connecting-ip") ?? "unknown";
+		const clientAddress = context.req.header("cf-connecting-ip") ?? null;
+		if (clientAddress === null) {
+			logLoginAttempt({
+				at: deps.clock.nowIso(),
+				event: "loginUnavailable",
+				clientAddress: null,
+				...(await loginAttemptTarget(deps, email)),
+				reason: "clientAddressUnavailable",
+			});
+			return errorResponse(context, "loginClientAddressUnavailable", 503);
+		}
 		let allowed: boolean;
 		try {
 			allowed = await allowLoginAttempt(
@@ -31,8 +41,16 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 				email,
 			);
 		} catch (error) {
-			if (error instanceof RateLimitUnavailableError)
+			if (error instanceof RateLimitUnavailableError) {
+				logLoginAttempt({
+					at: deps.clock.nowIso(),
+					event: "loginUnavailable",
+					clientAddress,
+					...(await loginAttemptTarget(deps, email)),
+					reason: "loginRateLimitUnavailable",
+				});
 				return errorResponse(context, "loginRateLimitUnavailable", 503);
+			}
 			throw error;
 		}
 		if (!allowed) {
