@@ -234,8 +234,8 @@ const SUMMARY_REPLY_FORMAT: ReplyFormat = {
 const ANSWER_REPLY_FORMAT: ReplyFormat = {
 	name: "answer",
 	schema: schemaObject({
-		answerable: schemaBoolean,
 		answerText: { type: ["string", "null"] },
+		answerable: schemaBoolean,
 		citedEvidenceIds: schemaArray(schemaString),
 		conflictingEvidenceIds: schemaArray(schemaArray(schemaString)),
 	}),

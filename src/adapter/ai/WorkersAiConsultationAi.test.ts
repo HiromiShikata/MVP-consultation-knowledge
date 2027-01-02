@@ -190,8 +190,8 @@ describe("request and response mapping", () => {
 				schema: {
 					type: "object",
 					properties: {
-						answerable: { type: "boolean" },
 						answerText: { type: ["string", "null"] },
+						answerable: { type: "boolean" },
 						citedEvidenceIds: { type: "array", items: { type: "string" } },
 						conflictingEvidenceIds: {
 							type: "array",
@@ -199,8 +199,8 @@ describe("request and response mapping", () => {
 						},
 					},
 					required: [
-						"answerable",
 						"answerText",
+						"answerable",
 						"citedEvidenceIds",
 						"conflictingEvidenceIds",
 					],
