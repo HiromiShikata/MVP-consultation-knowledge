@@ -3,7 +3,6 @@ import type {
 	Clock,
 	InvitationRepository,
 	UserRepository,
-	UserRoleGrantRepository,
 } from "./adapter-interface/repository";
 import { hashToken as defaultHashToken } from "./tokenHash";
 export async function UserInvitationAccept(
@@ -13,7 +12,6 @@ export async function UserInvitationAccept(
 		hashToken?: (value: string) => Promise<string>;
 		clock: Clock;
 		hashPassword?: (value: string) => Promise<string>;
-		grants?: UserRoleGrantRepository;
 	},
 	input: { invitationToken: string; password: string },
 ) {
@@ -22,6 +20,8 @@ export async function UserInvitationAccept(
 	);
 	if (!invitation)
 		return { ok: false as const, reason: "invitationNotFound" as const };
+	if (invitation.revokedAtIso)
+		return { ok: false as const, reason: "invitationRevoked" as const };
 	if (invitation.expiresAtIso < deps.clock.nowIso())
 		return { ok: false as const, reason: "invitationExpired" as const };
 	if (invitation.acceptedAtIso)
@@ -37,18 +37,6 @@ export async function UserInvitationAccept(
 		return { ok: false as const, reason: "userAlreadyHasPassword" as const };
 	user.passwordHash = await (deps.hashPassword ?? hashPassword)(input.password);
 	await deps.users.save(user);
-	if (deps.grants)
-		await deps.grants.replaceByUser(
-			user.id,
-			invitation.roleIds.map((roleId) => ({
-				userId: user.id,
-				roleId,
-				viewableOrganizationIds: user.organizationId
-					? [user.organizationId]
-					: [],
-				includeChildren: true,
-			})),
-		);
 	invitation.acceptedAtIso = deps.clock.nowIso();
 	await deps.invitations.save(invitation);
 	return { ok: true as const, userId: user.id };

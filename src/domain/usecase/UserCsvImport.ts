@@ -121,6 +121,7 @@ export async function UserCsvImport(
 				Date.parse(deps.clock.nowIso()) + 72 * 3600000,
 			).toISOString(),
 			acceptedAtIso: null,
+			revokedAtIso: null,
 		});
 		invitations.push({ email: row.email, invitationToken });
 	}

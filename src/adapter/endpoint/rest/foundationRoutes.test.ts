@@ -489,6 +489,47 @@ describe("audit log mutation recording", () => {
 			]),
 		);
 	});
+	it("revokes a pending invitation so it can no longer be read or accepted", async () => {
+		const app = makeApp();
+		await cookieFor(app, ownerUser.email);
+		await app.request(
+			"/api/users",
+			jsonRequest("POST", {
+				name: "招待者",
+				email: "invitee@example.com",
+				organizationId: "organization-care",
+				roleIds: [],
+			}),
+		);
+		const revoked = await app.request(
+			"/api/invitations/revoke",
+			jsonRequest("POST", { email: "invitee@example.com" }),
+		);
+		expect(revoked.status).toBe(200);
+		expect(await revoked.json()).toEqual({ ok: true, revokedCount: 1 });
+		expect(
+			(await app.request("/api/invitations/invitation-token")).status,
+		).toBe(404);
+		const accepted = await app.request("/api/invitations/accept", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				invitationToken: "invitation-token",
+				password: "new-password",
+			}),
+		});
+		expect(accepted.status).toBe(404);
+	});
+	it("does not revoke an invitation for a request without a session", async () => {
+		const app = makeApp();
+		const response = await app.request("/api/invitations/revoke", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ email: "invitee@example.com" }),
+		});
+		expect(response.status).toBe(401);
+	});
+
 	it("records invitation creation without exposing its token and accepts against the invited user", async () => {
 		const app = makeApp();
 		await cookieFor(app, ownerUser.email);

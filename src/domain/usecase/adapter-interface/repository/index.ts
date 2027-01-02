@@ -23,6 +23,7 @@ export interface SessionRepository {
 export interface InvitationRepository {
 	save(invitation: Invitation): Promise<void>;
 	findByTokenHash(tokenHash: string): Promise<Invitation | null>;
+	listByTenantAndEmail(tenantId: string, email: string): Promise<Invitation[]>;
 }
 export interface OrganizationRepository {
 	listByTenant(tenantId: string): Promise<Organization[]>;
