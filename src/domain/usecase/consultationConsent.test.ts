@@ -68,6 +68,39 @@ const granted: ConsultationConsent = {
 const NOW = "2026-12-28T00:00:00.000Z";
 
 describe("ConsultationConsentDecide", () => {
+	it.each([
+		{ name: "same decision", decision: "granted" as const, ok: true },
+		{ name: "different decision", decision: "declined" as const, ok: false },
+	])("handles an insert race with a $name", async ({ decision, ok }) => {
+		const stored = { ...granted };
+		let reads = 0;
+		const { value } = repos([]);
+		value.consents = {
+			listByConsultation: async () => {
+				reads += 1;
+				return reads === 1 ? [] : [stored];
+			},
+			insertIfAbsent: async () => false,
+			upsert: async () => undefined,
+		};
+		const result = await ConsultationConsentDecide(value, {
+			consultation: consultation("registered"),
+			participantId: "p1",
+			decision,
+			privacyNoticeVersionId: "notice-2",
+			actorUserId: "u",
+			nowIso: NOW,
+		});
+		if (ok) {
+			expect(result).toEqual({ ok: true, consent: stored, changed: false });
+		} else {
+			expect(result).toEqual({
+				ok: false,
+				reason: "consentAlreadyDecided",
+			});
+		}
+	});
+
 	it("allows only one winner when opposite decisions race", async () => {
 		const stored: ConsultationConsent[] = [];
 		let reads = 0;
