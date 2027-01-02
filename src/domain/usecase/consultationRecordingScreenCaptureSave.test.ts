@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	MAX_SCREEN_CAPTURES_PER_RECORDING,
+	MAX_SCREEN_CAPTURE_TOTAL_BYTES,
+} from "./consultationRecordingAudio";
+import {
 	saveConsultationScreenCapture,
 	type ScreenCaptureSaveInput,
 } from "./consultationRecordingScreenCaptureSave";
@@ -95,6 +99,56 @@ describe("saveConsultationScreenCapture", () => {
 		expect((await save(state, input({ offsetMs: 9000 }))).status).toBe(
 			"chunkConflict",
 		);
+	});
+
+	it("returns captureLimitExceeded when the recording already holds the maximum number of captures", async () => {
+		const state = setup();
+		state.screenCaptures.push(
+			...Array.from(
+				{ length: MAX_SCREEN_CAPTURES_PER_RECORDING },
+				(_, index) => ({
+					recordingId: "recording-1",
+					sequence: index + 1,
+					offsetMs: (index + 1) * 1000,
+					byteSize: 1,
+					objectKey: `stored/${index + 1}.jpg`,
+				}),
+			),
+		);
+		const sequence = MAX_SCREEN_CAPTURES_PER_RECORDING + 1;
+		expect(
+			await save(state, input({ sequence, offsetMs: sequence * 1000 })),
+		).toEqual({ status: "captureLimitExceeded" });
+		expect(state.objectWrites).toEqual([]);
+	});
+
+	it("returns captureLimitExceeded when the new capture would exceed the recording's total bytes", async () => {
+		const state = setup();
+		state.screenCaptures.push({
+			recordingId: "recording-1",
+			sequence: 1,
+			offsetMs: 1000,
+			byteSize: MAX_SCREEN_CAPTURE_TOTAL_BYTES - JPEG.byteLength + 1,
+			objectKey: "stored/1.jpg",
+		});
+		expect(await save(state, input({ sequence: 2, offsetMs: 2000 }))).toEqual({
+			status: "captureLimitExceeded",
+		});
+		expect(state.objectWrites).toEqual([]);
+	});
+
+	it("stores a capture that lands exactly on the total bytes limit", async () => {
+		const state = setup();
+		state.screenCaptures.push({
+			recordingId: "recording-1",
+			sequence: 1,
+			offsetMs: 1000,
+			byteSize: MAX_SCREEN_CAPTURE_TOTAL_BYTES - JPEG.byteLength,
+			objectKey: "stored/1.jpg",
+		});
+		expect(
+			(await save(state, input({ sequence: 2, offsetMs: 2000 }))).status,
+		).toBe("created");
 	});
 
 	it("returns captureOffsetConflict when another sequence already holds that offset", async () => {

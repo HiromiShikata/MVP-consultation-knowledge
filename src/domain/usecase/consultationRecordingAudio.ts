@@ -7,6 +7,8 @@ export const WAV_CHUNK_MAX_BYTES = WAV_HEADER_BYTES + WAV_DATA_MAX_BYTES;
 export const MAX_CHUNK_SEQUENCE = 2000;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 export const MAX_SCREEN_CAPTURE_BYTES = 1048576;
+export const MAX_SCREEN_CAPTURES_PER_RECORDING = 2000;
+export const MAX_SCREEN_CAPTURE_TOTAL_BYTES = 1024 * 1024 * 1024;
 
 export type WavInspection =
 	{ status: "valid"; dataBytes: number } | { status: "invalid" };
