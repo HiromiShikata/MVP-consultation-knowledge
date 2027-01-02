@@ -82,7 +82,7 @@ describe("answer and summary instructions", () => {
 		);
 		expect(prompts[0]).toContain("最初の文に結論と発言者または資料名");
 		expect(prompts[0]).toContain("丁寧な完結した文");
-		expect(prompts[1]).toContain("会話で本人が述べた判断の理由");
+		expect(prompts[1]).toContain("根拠になった数字や条件とともに書く");
 		expect(prompts[1]).toContain("会話の中では述べられていません");
 	});
 });
