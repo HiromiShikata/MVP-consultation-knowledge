@@ -216,9 +216,13 @@ const handler = {
 					5,
 					new Date().toISOString(),
 				);
-			await drainTenantDataExports(
-				await createKnowledgeExtraDeps(env, new Date()),
-			);
+			try {
+				await drainTenantDataExports(
+					await createKnowledgeExtraDeps(env, new Date()),
+				);
+			} catch (error) {
+				console.error("tenantDataExportDrainFailed", error);
+			}
 			return;
 		}
 		const deps = createDeps(env);
