@@ -1,4 +1,4 @@
-import { TenantDataExportStep } from "../../../domain/usecase/TenantDataExportAdvance";
+import { TenantDataExportAdvanceSteps } from "../../../domain/usecase/TenantDataExportAdvance";
 import { TenantDataExportCleanup } from "../../../domain/usecase/TenantDataExportCleanup";
 import {
 	TENANT_DATA_EXPORT_CLEANUP_PARTS_PER_RUN,
@@ -33,15 +33,10 @@ export async function drainTenantDataExports(
 	};
 	let budget = TENANT_DATA_EXPORT_STEPS_PER_RUN;
 	for (const preparing of await dataExports.listPreparing(clock.nowIso(), 10)) {
-		let current = preparing;
-		while (budget > 0 && current.status === "preparing") {
-			budget -= 1;
-			const result = await TenantDataExportStep(deps, current);
-			current = result.dataExport;
-			if (result.outcome === "failed")
-				console.error("tenant data export failed", current.id);
-			if (result.outcome !== "advanced") break;
-		}
+		const run = await TenantDataExportAdvanceSteps(deps, preparing, budget);
+		budget = run.budget;
+		if (run.outcome === "failed")
+			console.error("tenant data export failed", run.dataExport.id);
 		if (budget <= 0) return;
 	}
 }

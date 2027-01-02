@@ -7,6 +7,7 @@ import {
 } from "./tenantAuditRecorder";
 import {
 	isTenantDataExportDownloadable,
+	TENANT_DATA_EXPORT_STEPS_PER_RUN,
 	type TenantDataExport,
 	type TenantDataExportPart,
 } from "../../../domain/entity/TenantDataExport";
@@ -19,7 +20,7 @@ import type { TenantContractRepository } from "../../../domain/usecase/adapter-i
 import type { TenantDataExportRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataExportRepository";
 import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
 import { TenantDataExportRequest } from "../../../domain/usecase/TenantDataExportRequest";
-import { TenantDataExportStep } from "../../../domain/usecase/TenantDataExportAdvance";
+import { TenantDataExportAdvanceSteps } from "../../../domain/usecase/TenantDataExportAdvance";
 
 export type TenantDataExportAuthorization =
 	| { status: "ok"; userId: string; tenantId: string }
@@ -169,8 +170,8 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 				? context.json({ error: { code: "exportNotReady" } }, 409)
 				: context.json({ error: { code: "exportExpired" } }, 410);
 
-	const advanceOnce = (dataExport: TenantDataExport) =>
-		TenantDataExportStep(
+	const advanceSteps = (dataExport: TenantDataExport) =>
+		TenantDataExportAdvanceSteps(
 			{
 				tenantData: deps.tenantData,
 				dataExports: deps.dataExports,
@@ -179,9 +180,10 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 				notifyFailure: deps.notifyFailure,
 			},
 			dataExport,
+			TENANT_DATA_EXPORT_STEPS_PER_RUN,
 		);
 
-	/** Runs one step after the response is sent. Without an execution context, the scheduled drain continues the export. */
+	/** Runs up to one scheduled run's steps after the response is sent. Without an execution context, the scheduled drain continues the export. */
 	const inBackground = (context: Context, work: () => Promise<unknown>) => {
 		let executionContext: { waitUntil(promise: Promise<unknown>): void };
 		try {
@@ -240,7 +242,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 				targetId: dataExport.id,
 			}),
 		);
-		inBackground(context, () => advanceOnce(dataExport));
+		inBackground(context, () => advanceSteps(dataExport));
 		return context.json(exportSummaryJson(dataExport), 201);
 	});
 

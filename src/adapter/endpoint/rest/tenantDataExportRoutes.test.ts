@@ -1,7 +1,11 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TenantContract } from "../../../domain/entity/TenantContract";
-import type { TenantDataExport } from "../../../domain/entity/TenantDataExport";
+import {
+	TENANT_DATA_EXPORT_PAGE_ROWS,
+	TENANT_DATA_EXPORT_STEPS_PER_RUN,
+	type TenantDataExport,
+} from "../../../domain/entity/TenantDataExport";
 import { TenantDataExportStep } from "../../../domain/usecase/TenantDataExportAdvance";
 import {
 	asObjectStorage,
@@ -166,7 +170,7 @@ describe("tenant data export routes", () => {
 		expect(files.status).toBe(409);
 	});
 
-	it("runs one step in the background after the response when the host allows it", async () => {
+	it("runs the steps in the background after the response until a small export is ready", async () => {
 		const setupResult = setup(allowed);
 		const background: Promise<unknown>[] = [];
 		const created = await setupResult.app.request(
@@ -181,8 +185,35 @@ describe("tenant data export routes", () => {
 		expect(created.status).toBe(201);
 		expect(background.length).toBe(1);
 		await Promise.all(background);
-		expect(setupResult.dataExports.exports[0]?.progress.bodySequence).toBe(1);
+		expect(setupResult.dataExports.exports[0]?.status).toBe("ready");
+	});
+
+	it("runs at most the scheduled step budget in the background and leaves the rest to the scheduled run", async () => {
+		const setupResult = setup(allowed);
+		const rowCount =
+			TENANT_DATA_EXPORT_PAGE_ROWS * TENANT_DATA_EXPORT_STEPS_PER_RUN;
+		for (let i = 0; i < rowCount; i++)
+			setupResult.tables.consultations.push({
+				id: `bulk-${i}`,
+				tenant_id: "tenant-a",
+				title: "BULK",
+			});
+		const saves = vi.spyOn(setupResult.dataExports, "save");
+		const background: Promise<unknown>[] = [];
+		await setupResult.app.request(
+			"/api/tenant/data-exports",
+			{ method: "POST" },
+			undefined,
+			{
+				waitUntil: (promise: Promise<unknown>) => background.push(promise),
+				passThroughOnException: () => {},
+			} as unknown as ExecutionContext,
+		);
+		await Promise.all(background);
+		// One save for the request itself, then one save per step.
+		expect(saves).toHaveBeenCalledTimes(1 + TENANT_DATA_EXPORT_STEPS_PER_RUN);
 		expect(setupResult.dataExports.exports[0]?.status).toBe("preparing");
+		await prepare(setupResult);
 	});
 
 	it("keeps other tenants' rows and secrets out of the downloaded export", async () => {

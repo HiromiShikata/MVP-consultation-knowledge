@@ -240,3 +240,31 @@ export async function TenantDataExportStep(
 		return { outcome: failed ? "failed" : "retry", dataExport: saved };
 	}
 }
+
+/**
+ * Runs steps on one export while the budget lasts and each step reports
+ * "advanced". Any other outcome ends the run, so it stops at a finished, failed
+ * or busy export. Returns the budget left and the outcome of the last step, or
+ * null when no step ran.
+ */
+export async function TenantDataExportAdvanceSteps(
+	deps: TenantDataExportAdvanceDeps,
+	dataExport: TenantDataExport,
+	budget: number,
+): Promise<{
+	budget: number;
+	dataExport: TenantDataExport;
+	outcome: TenantDataExportStepOutcome | null;
+}> {
+	let current = dataExport;
+	let left = budget;
+	let outcome: TenantDataExportStepOutcome | null = null;
+	while (left > 0 && current.status === "preparing") {
+		left -= 1;
+		const result = await TenantDataExportStep(deps, current);
+		current = result.dataExport;
+		outcome = result.outcome;
+		if (outcome !== "advanced") break;
+	}
+	return { budget: left, dataExport: current, outcome };
+}
