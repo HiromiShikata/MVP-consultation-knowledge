@@ -144,10 +144,12 @@ export const readEmbeddingVectors = (
 	expectedCount: number,
 ): number[][] | null => {
 	if (!isObject(output) || !Array.isArray(output.data)) return null;
-	const vectors = output.data as unknown[];
-	if (vectors.length !== expectedCount) return null;
+	const items = output.data as unknown[];
+	if (items.length !== expectedCount) return null;
 	const result: number[][] = [];
-	for (const vector of vectors) {
+	for (const [position, item] of items.entries()) {
+		if (!isObject(item) || item.index !== position) return null;
+		const vector = item.embedding;
 		if (
 			!Array.isArray(vector) ||
 			vector.length !== EMBEDDING_DIMENSIONS ||
@@ -333,7 +335,7 @@ export class WorkersAiConsultationAi implements ConsultationAi {
 	}): Promise<EmbeddingResult> {
 		const output = await this.callModel(
 			this.modelIds.embedding,
-			{ text: input.texts },
+			{ input: input.texts },
 			"embedding",
 			input.subject,
 		);

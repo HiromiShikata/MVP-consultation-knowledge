@@ -68,8 +68,8 @@ export function estimateRequestNeurons(
 	}
 	const bytes = new TextEncoder().encode(JSON.stringify(input)).length;
 	const count =
-		operation === "embedding" && Array.isArray(input.text)
-			? input.text.length
+		operation === "embedding" && Array.isArray(input.input)
+			? input.input.length
 			: 1;
 	const inputUnits = bytes * 2 + 1024 * Math.max(count, 1);
 	const outputUnits =
