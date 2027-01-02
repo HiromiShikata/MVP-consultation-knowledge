@@ -90,7 +90,7 @@ describe("request reservations", () => {
 		);
 	});
 	it("accounts for each embedding item and the audio duration", () => {
-		const request = { text: ["あ", "い"] };
+		const request = { input: ["あ", "い"] };
 		const bytes = new TextEncoder().encode(JSON.stringify(request)).length;
 		expect(estimateRequestNeurons("embedding", request)).toBeCloseTo(
 			((bytes * 2 + 2048) * 155) / 1_000_000,

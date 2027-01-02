@@ -128,9 +128,20 @@ describe("request and response mapping", () => {
 
 	it("accepts only the expected vector count and dimension", () => {
 		const good = Array.from({ length: 768 }, () => 0.5);
-		expect(readEmbeddingVectors({ data: [good] }, 1)).toEqual([good]);
-		expect(readEmbeddingVectors({ data: [good] }, 2)).toBeNull();
-		expect(readEmbeddingVectors({ data: [[1, 2]] }, 1)).toBeNull();
+		const item = (index: number, embedding: unknown) => ({
+			object: "embedding",
+			index,
+			embedding,
+		});
+		expect(
+			readEmbeddingVectors({ object: "list", data: [item(0, good)] }, 1),
+		).toEqual([good]);
+		expect(
+			readEmbeddingVectors({ object: "list", data: [item(0, good)] }, 2),
+		).toBeNull();
+		expect(readEmbeddingVectors({ data: [item(0, [1, 2])] }, 1)).toBeNull();
+		expect(readEmbeddingVectors({ data: [good] }, 1)).toBeNull();
+		expect(readEmbeddingVectors({ data: [item(1, good)] }, 1)).toBeNull();
 		expect(readEmbeddingVectors({}, 1)).toBeNull();
 	});
 });
@@ -238,6 +249,59 @@ describe("WorkersAiConsultationAi", () => {
 		});
 		expect(called).toBe(false);
 	});
+	it("sends embedding texts under input and reads the official output by index", async () => {
+		const calls: { model: string; input: Record<string, unknown> }[] = [];
+		const vectorA = Array.from({ length: 768 }, (_, i) => i / 1000);
+		const vectorB = Array.from({ length: 768 }, (_, i) => -i / 1000);
+		const { ai } = createAi(async (model, input) => {
+			calls.push({ model, input });
+			return {
+				object: "list",
+				data: [
+					{ object: "embedding", index: 0, embedding: vectorA },
+					{ object: "embedding", index: 1, embedding: vectorB },
+				],
+				usage: { prompt_tokens: 2, total_tokens: 2 },
+			};
+		});
+		expect(await ai.embed({ texts: ["本文", "質問"] })).toEqual({
+			status: "ok",
+			modelId: "@cf/google/embeddinggemma-2",
+			vectors: [vectorA, vectorB],
+		});
+		expect(calls).toEqual([
+			{
+				model: "@cf/google/embeddinggemma-2",
+				input: { input: ["本文", "質問"] },
+			},
+		]);
+	});
+
+	it("sends the gemma chat input in the official Messages shape", async () => {
+		const calls: { model: string; input: Record<string, unknown> }[] = [];
+		const { ai } = createAi(async (model, input) => {
+			calls.push({ model, input });
+			return { choices: [{ message: { content: "{}" } }] };
+		});
+		await ai.summarize({ title: "相談", passages: [] });
+		expect(calls).toHaveLength(1);
+		expect(calls[0]?.model).toBe("@cf/google/gemma-4-26b-a4b-it");
+		const input = calls[0]?.input ?? {};
+		expect(Object.keys(input).sort()).toEqual([
+			"max_completion_tokens",
+			"messages",
+		]);
+		expect(typeof input.max_completion_tokens).toBe("number");
+		expect(Array.isArray(input.messages)).toBe(true);
+		for (const message of input.messages as {
+			role: unknown;
+			content: unknown;
+		}[]) {
+			expect(["system", "user"]).toContain(message.role);
+			expect(typeof message.content).toBe("string");
+		}
+	});
+
 	it("refuses to call the model once the daily limit is reached", async () => {
 		let called = false;
 		const { ai } = createAi(async () => {
@@ -455,7 +519,7 @@ describe("reserved AI calls", () => {
 			}
 			const database = createNodeSqliteDatabase(sqlite);
 			const now = "2026-12-30T12:00:00.000Z";
-			const cost = estimateRequestNeurons("embedding", { text: ["a"] });
+			const cost = estimateRequestNeurons("embedding", { input: ["a"] });
 			expect(await reserveNeuronBudget(database, 9000 - cost, now)).toBe(true);
 			let calls = 0;
 			const ai = new WorkersAiConsultationAi({
