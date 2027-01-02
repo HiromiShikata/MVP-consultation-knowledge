@@ -225,6 +225,11 @@ export interface ConsultationRepositories {
 		): Promise<void>;
 		updateExpertNote(passageId: string, note: string | null): Promise<void>;
 		updateMaskedText(passageId: string, maskedText: string): Promise<void>;
+		compareAndSetMaskedText(
+			passageId: string,
+			expectedMaskedText: string,
+			maskedText: string,
+		): Promise<boolean>;
 		updateTextAndMasks(
 			passageId: string,
 			text: string,

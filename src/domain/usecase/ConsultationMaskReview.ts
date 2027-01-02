@@ -1,5 +1,6 @@
 import type {
 	Consultation,
+	ConsultationPassage,
 	ConsultationPassageMask,
 	MaskDecision,
 	MaskKind,
@@ -21,7 +22,7 @@ export type MaskReviewRepositories = {
 	>;
 	passages: Pick<
 		ConsultationRepositories["passages"],
-		"findById" | "listByConsultation" | "updateMaskedText"
+		"findById" | "listByConsultation" | "compareAndSetMaskedText"
 	>;
 };
 
@@ -55,31 +56,66 @@ export async function listConsultationMasks(
 	}));
 }
 
-async function refreshMaskedText(
+const MAX_MASKED_TEXT_REFRESH_ATTEMPTS = 5;
+
+type MaskedTextRefresh =
+	| { status: "refreshed"; maskedText: string }
+	| { status: "notFound" }
+	| { status: "conflict" };
+
+async function computeMaskedText(
 	deps: MaskReviewDeps,
 	consultation: Consultation,
-	passageId: string,
+	passage: ConsultationPassage,
 	decisionOverride: { maskId: string; decision: MaskDecision } | null,
-): Promise<string | null> {
-	const passage = await deps.repositories.passages.findById(
-		consultation.id,
-		passageId,
-	);
-	if (passage === null) return null;
+): Promise<string> {
 	const masks = await deps.repositories.masks.listByConsultation(
 		consultation.id,
 	);
 	const acceptedRanges = masks
-		.filter((mask) => mask.passageId === passageId)
+		.filter((mask) => mask.passageId === passage.id)
 		.filter((mask) =>
 			decisionOverride !== null && mask.id === decisionOverride.maskId
 				? decisionOverride.decision === "accepted"
 				: mask.decision === "accepted",
 		)
 		.map((mask) => ({ startChar: mask.startChar, endChar: mask.endChar }));
-	const maskedText = maskedTextOf(passage.text, acceptedRanges);
-	await deps.repositories.passages.updateMaskedText(passageId, maskedText);
-	return maskedText;
+	return maskedTextOf(passage.text, acceptedRanges);
+}
+
+async function refreshMaskedText(
+	deps: MaskReviewDeps,
+	consultation: Consultation,
+	passageId: string,
+	decisionOverride: { maskId: string; decision: MaskDecision } | null,
+): Promise<MaskedTextRefresh> {
+	for (let attempt = 0; attempt < MAX_MASKED_TEXT_REFRESH_ATTEMPTS; attempt++) {
+		const passage = await deps.repositories.passages.findById(
+			consultation.id,
+			passageId,
+		);
+		if (passage === null) return { status: "notFound" };
+		const maskedText = await computeMaskedText(
+			deps,
+			consultation,
+			passage,
+			decisionOverride,
+		);
+		const written = await deps.repositories.passages.compareAndSetMaskedText(
+			passageId,
+			passage.maskedText,
+			maskedText,
+		);
+		if (!written) continue;
+		const confirmed = await computeMaskedText(
+			deps,
+			consultation,
+			passage,
+			decisionOverride,
+		);
+		if (confirmed === maskedText) return { status: "refreshed", maskedText };
+	}
+	return { status: "conflict" };
 }
 
 export async function decideConsultationMask(
@@ -107,7 +143,7 @@ export async function decideConsultationMask(
 		return failure({ status: "stateConflict" });
 	if (mask.decision !== input.decision)
 		await deps.repositories.masks.updateDecision(mask.id, input.decision);
-	const maskedText = await refreshMaskedText(
+	const refresh = await refreshMaskedText(
 		deps,
 		input.consultation,
 		mask.passageId,
@@ -116,8 +152,14 @@ export async function decideConsultationMask(
 			decision: input.decision,
 		},
 	);
-	if (maskedText === null) return failure({ status: "notFound" });
-	return success({ id: mask.id, decision: input.decision, maskedText });
+	if (refresh.status === "notFound") return failure({ status: "notFound" });
+	if (refresh.status === "conflict")
+		return failure({ status: "stateConflict" });
+	return success({
+		id: mask.id,
+		decision: input.decision,
+		maskedText: refresh.maskedText,
+	});
 }
 
 export async function addManualMask(
@@ -166,12 +208,14 @@ export async function addManualMask(
 		decision: "accepted",
 	};
 	await deps.repositories.masks.insertMany([created]);
-	const maskedText = await refreshMaskedText(
+	const refresh = await refreshMaskedText(
 		deps,
 		input.consultation,
 		passage.id,
 		null,
 	);
-	if (maskedText === null) return failure({ status: "notFound" });
-	return success({ ...created, maskedText });
+	if (refresh.status === "notFound") return failure({ status: "notFound" });
+	if (refresh.status === "conflict")
+		return failure({ status: "stateConflict" });
+	return success({ ...created, maskedText: refresh.maskedText });
 }

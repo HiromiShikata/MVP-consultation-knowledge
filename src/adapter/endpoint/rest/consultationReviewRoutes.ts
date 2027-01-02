@@ -65,6 +65,7 @@ export type ConsultationReviewRepositories = {
 		| "updateExpertNote"
 		| "updateTextAndMasks"
 		| "updateMaskedText"
+		| "compareAndSetMaskedText"
 		| "maxSequence"
 		| "insertMany"
 	>;

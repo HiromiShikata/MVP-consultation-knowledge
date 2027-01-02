@@ -180,9 +180,7 @@ describe("decideConsultationMask under a concurrent decision", () => {
 				maskedText: "■■さんと■■さん",
 			},
 		});
-		expect(passages.rows.get("passage-1")?.maskedText).toBe(
-			"■■さんと■■さん",
-		);
+		expect(passages.rows.get("passage-1")?.maskedText).toBe("■■さんと■■さん");
 	});
 
 	it("returns stateConflict when the masked text keeps changing under the refresh", async () => {
