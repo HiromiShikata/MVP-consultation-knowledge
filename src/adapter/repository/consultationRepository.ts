@@ -513,6 +513,25 @@ export class D1ConsultationRepository
 				)
 				.run();
 		},
+		insertIfAbsent: async (row: ConsultationConsent) => {
+			const result = await this.db
+				.prepare(
+					`INSERT INTO consultation_consents (participant_id, decision, privacy_notice_version_id, decided_by_user_id, decided_at)
+						 VALUES (?, ?, ?, ?, ?)
+						 ON CONFLICT (participant_id) DO NOTHING`,
+				)
+				.bind(
+					row.participantId,
+					row.decision,
+					row.privacyNoticeVersionId,
+					row.decidedByUserId,
+					row.decidedAt,
+				)
+				.run();
+			return (
+				((result as { meta?: { changes?: number } }).meta?.changes ?? 0) === 1
+			);
+		},
 	};
 
 	readonly recordings = {

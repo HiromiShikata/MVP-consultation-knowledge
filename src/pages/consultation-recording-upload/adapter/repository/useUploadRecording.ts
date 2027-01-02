@@ -158,12 +158,18 @@ export function useUploadRecording(consultationId: string): UploadViewModel {
 			}
 			await finishRecordingRequest(consultationId, recordingId, {});
 			setPhase("transcribing");
+			let transcriptionCompleted = false;
 			for (let attempt = 0; attempt < TRANSCRIPTION_POLL_LIMIT; attempt += 1) {
 				const steps = await runTranscriptionStepsRequest(consultationId);
 				if (steps.status === "failed") throw new Error("transcriptionFailed");
-				if (steps.status !== "transcribing" && steps.status !== "recording")
+				if (steps.status !== "transcribing" && steps.status !== "recording") {
+					transcriptionCompleted =
+						steps.status === "awaitingReview" || steps.status === "confirmed";
 					break;
+				}
 			}
+			if (!transcriptionCompleted)
+				throw new Error("文字起こしが完了しませんでした。再試行してください");
 			setPhase("done");
 			navigateInApp(consultationPath(tenantSlug, consultationId));
 		} catch (error) {

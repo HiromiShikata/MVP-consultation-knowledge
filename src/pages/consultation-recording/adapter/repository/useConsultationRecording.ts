@@ -60,6 +60,7 @@ export function useConsultationRecording(
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const [passages, setPassages] = useState<PassageItem[]>([]);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const pendingItems = useRef<QueuedItem[]>([]);
 	const session = useRef<{
 		recordingId: string;
 		recorder: LiveRecorder;
@@ -136,7 +137,10 @@ export function useConsultationRecording(
 	const enqueue = useCallback(
 		(item: QueuedItem) => {
 			const current = session.current;
-			if (!current) return;
+			if (!current) {
+				pendingItems.current.push(item);
+				return;
+			}
 			current.writes = current.writes
 				.then(() => current.outbox.put(item))
 				.then(() => flushNow())
@@ -215,6 +219,7 @@ export function useConsultationRecording(
 	const onStart = useCallback(async () => {
 		setPhase("starting");
 		setErrorMessage(null);
+		pendingItems.current = [];
 		const recordingId = crypto.randomUUID();
 		const recorder = new LiveRecorder({
 			onAudioChunk: (sequence, wav) =>
@@ -248,12 +253,13 @@ export function useConsultationRecording(
 				startedAt: new Date().toISOString(),
 			});
 		} catch (error) {
+			pendingItems.current = [];
 			recorder.stop();
 			setErrorMessage(errorText(error));
 			setPhase("failed");
 			return;
 		}
-		session.current = {
+		const current = {
 			recordingId,
 			recorder,
 			outbox: createRecordingOutbox(recordingId),
@@ -262,8 +268,17 @@ export function useConsultationRecording(
 			consecutiveFailures: 0,
 			retryTimer: null,
 		};
+		session.current = current;
+		const pending = pendingItems.current;
+		pendingItems.current = [];
+		current.writes = current.writes
+			.then(async () => {
+				for (const item of pending) await current.outbox.put(item);
+			})
+			.then(() => flushNow())
+			.catch((error: unknown) => setErrorMessage(errorText(error)));
 		setPhase("recording");
-	}, [consultationId, enqueue]);
+	}, [consultationId, enqueue, flushNow]);
 
 	const onPause = useCallback(() => {
 		session.current?.recorder.pause();

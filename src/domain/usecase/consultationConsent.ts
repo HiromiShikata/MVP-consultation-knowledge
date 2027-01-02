@@ -5,6 +5,29 @@ import type {
 } from "../consultation/types";
 import type { ConsultationManagementRepositories } from "./consultationManagementPorts";
 
+type AtomicConsentRepository = {
+	insertIfAbsent?: (row: ConsultationConsent) => Promise<boolean>;
+};
+
+const consentLocks = new Map<string, Promise<void>>();
+
+async function withConsentLock<T>(key: string, action: () => Promise<T>) {
+	const previous = consentLocks.get(key) ?? Promise.resolve();
+	let release!: () => void;
+	const current = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const queued = previous.then(() => current);
+	consentLocks.set(key, queued);
+	await previous;
+	try {
+		return await action();
+	} finally {
+		release();
+		if (consentLocks.get(key) === queued) consentLocks.delete(key);
+	}
+}
+
 export type ConsentDecideResult =
 	| { ok: true; consent: ConsultationConsent; changed: boolean }
 	| {
@@ -62,8 +85,25 @@ export async function ConsultationConsentDecide(
 		decidedByUserId: input.actorUserId,
 		decidedAt: input.nowIso,
 	};
-	await repositories.consents.upsert(consent);
-	return { ok: true, consent, changed: true };
+	const atomicRepository = repositories.consents as AtomicConsentRepository;
+	if (atomicRepository.insertIfAbsent) {
+		const inserted = await atomicRepository.insertIfAbsent(consent);
+		if (!inserted) return { ok: false, reason: "consentAlreadyDecided" };
+		return { ok: true, consent, changed: true };
+	}
+
+	return withConsentLock(`${consultation.id}:${participant.id}`, async () => {
+		const current = (
+			await repositories.consents.listByConsultation(consultation.id)
+		).find((consent) => consent.participantId === participant.id);
+		if (current) {
+			if (current.decision === input.decision)
+				return { ok: true, consent: current, changed: false };
+			return { ok: false, reason: "consentAlreadyDecided" };
+		}
+		await repositories.consents.upsert(consent);
+		return { ok: true, consent, changed: true };
+	});
 }
 
 export type ParticipantRemoveResult =
