@@ -51,7 +51,7 @@ export class D1InvitationRepository implements InvitationRepository {
 				JSON.stringify(invitation.roleIds),
 				invitation.expiresAtIso,
 				invitation.acceptedAtIso,
-				invitation.revokedAtIso,
+				invitation.revokedAtIso ?? null,
 				nowIso,
 			)
 			.run();
