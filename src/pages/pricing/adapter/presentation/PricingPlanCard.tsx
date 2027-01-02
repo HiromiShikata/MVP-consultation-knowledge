@@ -9,6 +9,9 @@ export type PricingPlanCardProps = {
 
 const planFeatures = ["SSO、", "二要素認証、", "監査ログ、", "ロールと権限"];
 
+const planDescription =
+	"相談の会話を画面と音声で記録し、確認済みの記録と資料を根拠に質問へ答えます。回答の根拠は、元の記録の該当箇所を開いて確かめられます。";
+
 const formatYen = (amount: number) => `${amount.toLocaleString("ja-JP")}円`;
 
 const formatHours = (minutes: number) =>
@@ -20,6 +23,7 @@ export default function PricingPlanCard({
 }: PricingPlanCardProps) {
 	return (
 		<SectionCard title="料金">
+			<p className="pricing-plan-description">{planDescription}</p>
 			<div className="pricing-plan-amount">
 				<p className="pricing-plan-name">{`${productName} 月額プラン`}</p>
 				<p className="pricing-plan-price">

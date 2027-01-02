@@ -170,3 +170,49 @@ describe("two-factor login", () => {
 		);
 	});
 });
+
+describe("login page sign-up and SSO sections", () => {
+	const follows = (from: Element, to: Element) =>
+		(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+	it("puts the sign-up link under the はじめての方 heading and the SSO form under the SSO heading", () => {
+		renderPage({
+			googleLogin: false,
+			paidSignUpEnabled: true,
+			passwordResetEnabled: false,
+		});
+		const firstTimeHeading = screen.getByRole("heading", {
+			name: "はじめての方",
+		});
+		const signUpLink = screen.getByRole("link", { name: "新しく申し込む" });
+		const ssoHeading = screen.getByRole("heading", { name: "SSO でログイン" });
+		const ssoForm = screen.getByRole("form", { name: "SSO でログイン" });
+		expect(follows(firstTimeHeading, signUpLink)).toBe(true);
+		expect(follows(signUpLink, ssoHeading)).toBe(true);
+		expect(follows(ssoHeading, ssoForm)).toBe(true);
+	});
+
+	it.each([
+		["while the config is loading", null],
+		[
+			"when paid sign-up is off",
+			{
+				googleLogin: false,
+				paidSignUpEnabled: false,
+				passwordResetEnabled: false,
+			},
+		],
+	])(
+		"shows no SSO heading, no はじめての方 heading and no sign-up link %s",
+		(_label, config) => {
+			renderPage(config);
+			expect(
+				screen.queryByRole("heading", { name: "SSO でログイン" }),
+			).toBeNull();
+			expect(
+				screen.queryByRole("heading", { name: "はじめての方" }),
+			).toBeNull();
+			expect(screen.queryByRole("link", { name: "新しく申し込む" })).toBeNull();
+		},
+	);
+});

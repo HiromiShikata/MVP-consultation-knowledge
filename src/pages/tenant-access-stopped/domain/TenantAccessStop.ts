@@ -1,6 +1,7 @@
 import type { BillingContract } from "../../settings-billing/domain/BillingView";
 
-export type TenantAccessStopKind = "paymentFailed" | "ended";
+export type TenantAccessStopKind =
+	"awaitingPayment" | "paymentFailed" | "ended";
 
 export const tenantAccessStopKindOf = (
 	contract: BillingContract | null,
@@ -10,8 +11,9 @@ export const tenantAccessStopKindOf = (
 		case "active":
 		case "cancelScheduled":
 			return null;
-		case "paymentFailed":
 		case "awaitingPayment":
+			return "awaitingPayment";
+		case "paymentFailed":
 			return "paymentFailed";
 		case "ended":
 			return "ended";
