@@ -1,5 +1,6 @@
 import type { Clock } from "./adapter-interface/repository";
 import type { TenantDataRepository } from "./adapter-interface/repository/TenantDataRepository";
+import type { EvidenceVectorIndex } from "./evidenceVectorIndex";
 
 export type TenantObjectDeleter = {
 	delete(key: string): Promise<void>;
@@ -9,6 +10,7 @@ export async function TenantDataPurge(deps: {
 	tenantData: TenantDataRepository;
 	objects: TenantObjectDeleter;
 	clock: Clock;
+	evidenceVectors?: EvidenceVectorIndex;
 }): Promise<{ purgedTenantIds: string[] }> {
 	const tenantIds = await deps.tenantData.listTenantIdsDueForDeletion(
 		deps.clock.nowIso(),
@@ -28,6 +30,13 @@ export async function TenantDataPurge(deps: {
 			if (objectFailures.length > 0) {
 				failures.push(...objectFailures);
 				continue;
+			}
+			if (deps.evidenceVectors !== undefined) {
+				await deps.tenantData.enqueueEvidenceVectorDeletes?.(tenantId);
+				const passageIds =
+					await deps.tenantData.listEvidenceVectorPassageIds(tenantId);
+				if (passageIds.length > 0)
+					await deps.evidenceVectors.deleteByIds(tenantId, passageIds);
 			}
 			const emails = await deps.tenantData.listUserEmails(tenantId);
 			const heldByOtherTenants = new Set(

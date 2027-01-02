@@ -30,6 +30,12 @@ import { hashPassword, verifyPassword } from "./src/domain/entity/UserPassword";
 import { ConsultationPurge } from "./src/domain/usecase/consultationPurge";
 import { D1ConsultationRepository } from "./src/adapter/repository/consultationRepository";
 import { createD1QuestionRepositories } from "./src/adapter/repository/d1/D1QuestionRepository";
+import { D1EvidenceVectorSync } from "./src/adapter/repository/d1/D1EvidenceVectorSync";
+import {
+	CloudflareEvidenceVectorIndex,
+	type VectorizeIndexLike,
+} from "./src/adapter/vectorize/CloudflareEvidenceVectorIndex";
+import type { EvidenceVectorIndex } from "./src/domain/usecase/evidenceVectorIndex";
 import {
 	createConsultationAi,
 	parseConsultationAiMode,
@@ -55,11 +61,24 @@ type Bindings = {
 	AI?: { run: WorkersAiRun };
 	AI_MODE?: string;
 	NODE_ENV?: string;
+	/** Absent where no Vectorize index is configured; the keyword search then reads D1 directly. */
+	EVIDENCE_VECTORS?: VectorizeIndexLike;
 };
+
+/** The cron that only drains the evidence vector outbox; every other cron runs the daily work. */
+export const EVIDENCE_VECTOR_DRAIN_CRON = "*/5 * * * *";
 
 type WorkerEnvironment = Bindings & KnowledgeWorkerEnvironment;
 
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
+
+function evidenceIndexOf(
+	env: WorkerEnvironment,
+): EvidenceVectorIndex | undefined {
+	return env.EVIDENCE_VECTORS === undefined
+		? undefined
+		: new CloudflareEvidenceVectorIndex(env.EVIDENCE_VECTORS);
+}
 
 function createDeps(env: WorkerEnvironment): AppDeps {
 	const consultation = new D1ConsultationRepository(env.DB);
@@ -140,7 +159,10 @@ function createDeps(env: WorkerEnvironment): AppDeps {
 		referenceDocuments: new D1ReferenceDocumentRepository(env.DB),
 		ai,
 		newId: () => crypto.randomUUID(),
-		questionRepositories: createD1QuestionRepositories(env.DB),
+		questionRepositories: createD1QuestionRepositories(
+			env.DB,
+			evidenceIndexOf(env),
+		),
 		consultationRepositories,
 		indexConsultationPassages: async (
 			target,
@@ -180,13 +202,23 @@ const handler = {
 			new Request(assetUrl, request) as unknown as AssetRequest,
 		);
 	},
-	async scheduled(_controller: ScheduledController, env: WorkerEnvironment) {
+	async scheduled(controller: ScheduledController, env: WorkerEnvironment) {
+		if (controller.cron === EVIDENCE_VECTOR_DRAIN_CRON) {
+			const index = evidenceIndexOf(env);
+			if (index !== undefined)
+				await new D1EvidenceVectorSync(env.DB, index).runUntilCaughtUp(
+					5,
+					new Date().toISOString(),
+				);
+			return;
+		}
 		const deps = createDeps(env);
 		const extra = await createKnowledgeExtraDeps(env, new Date());
 		await runScheduledWork({
 			nowIso: new Date().toISOString(),
 			extra,
 			verifications: new D1UserEmailVerificationRepository(env.DB),
+			evidenceVectors: evidenceIndexOf(env),
 			runConsultationPurge: async () => {
 				const tenants = await deps.tenants.list();
 				const result = await ConsultationPurge(

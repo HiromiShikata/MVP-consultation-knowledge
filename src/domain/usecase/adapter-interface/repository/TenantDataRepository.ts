@@ -3,6 +3,8 @@ export interface TenantDataRepository {
 	listTenantIdsDueForDeletion(nowIso: string): Promise<string[]>;
 	listRows(tenantId: string, table: string): Promise<TenantDataRow[]>;
 	listObjectKeys(tenantId: string): Promise<string[]>;
+	listEvidenceVectorPassageIds(tenantId: string): Promise<string[]>;
+	enqueueEvidenceVectorDeletes?(tenantId: string): Promise<void>;
 	listUserEmails(tenantId: string): Promise<string[]>;
 	listUserEmailsOfOtherTenants(
 		tenantId: string,

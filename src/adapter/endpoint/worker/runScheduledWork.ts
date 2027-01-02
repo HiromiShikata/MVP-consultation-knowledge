@@ -1,4 +1,5 @@
 import type { UserEmailVerificationRepository } from "../../../domain/usecase/adapter-interface/repository/UserEmailVerificationRepository";
+import type { EvidenceVectorIndex } from "../../../domain/usecase/evidenceVectorIndex";
 import {
 	OperatorErrorDailySummaryFlush,
 	OperatorScheduledPartFailureNotify,
@@ -17,6 +18,7 @@ export type ScheduledWorkInput = {
 	extra: KnowledgeExtraDeps | undefined;
 	verifications: UserEmailVerificationRepository;
 	runConsultationPurge: () => Promise<unknown>;
+	evidenceVectors?: EvidenceVectorIndex;
 };
 
 export async function runScheduledWork(
@@ -35,6 +37,7 @@ export async function runScheduledWork(
 						tenantData: paid.audit.tenantData,
 						objects: paid.audit.objectStorage,
 						clock: { nowIso: () => input.nowIso },
+						evidenceVectors: input.evidenceVectors,
 					}),
 			},
 			{

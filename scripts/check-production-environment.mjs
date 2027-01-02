@@ -107,6 +107,8 @@ export function productionEnvironmentFindings({
 	);
 	for (const name of ["DB", "OBJECTS", "AI"])
 		if (!bindingNames.includes(name)) missing.push(`binding:${name}`);
+	if (paidSignUpEnabled && !bindingNames.includes("EVIDENCE_VECTORS"))
+		missing.push("binding:EVIDENCE_VECTORS");
 	const conflicting = [
 		...requiredDeployVariableNames,
 		...optionalDeployVariableNames,

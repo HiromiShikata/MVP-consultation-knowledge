@@ -12,12 +12,19 @@ import type {
 	ConsultationPassageSource,
 	EvidenceCandidate,
 	QuestionAiUsageRecord,
+	QuestionCaller,
 	QuestionListRow,
 	ReferencePassageSource,
 	StoredQuestionAnswer,
 } from "../../../domain/usecase/questionPorts";
+import type { EvidenceVectorIndex } from "../../../domain/usecase/evidenceVectorIndex";
 import type { D1BatchDatabase } from "./D1ConsultationReviewRepository";
-import type { D1RepositoryStatement } from "./D1RepositoryDatabase";
+import { D1EvidenceCandidateSearch } from "./D1EvidenceCandidateSearch";
+import {
+	type D1RepositoryDatabase,
+	type D1RepositoryStatement,
+	inListPlaceholders,
+} from "./D1RepositoryDatabase";
 
 type QuestionRow = {
 	id: string;
@@ -409,76 +416,7 @@ export class D1QuestionRepository {
 	}
 
 	async listCandidates(tenantId: string): Promise<EvidenceCandidate[]> {
-		const { results } = await this.database
-			.prepare(
-				`SELECT 'consultationPassage' AS kind, p.id AS passage_id, c.id AS parent_id, c.title AS parent_name,
-					c.organization_id, c.assignee_user_id, NULL AS shared_to_child_organizations,
-					c.scheduled_at AS recorded_at, p.masked_text AS text, e.vector_json,
-					speaker.id AS speaker_user_id, speaker.experience_start_year, reviewer.id AS confirmed_by_user_id, NULL AS document_kind, NULL AS is_current_version
-				FROM consultation_passage_embeddings e
-				JOIN consultation_passages p ON p.id = e.passage_id
-				JOIN consultations c ON c.id = p.consultation_id
-				LEFT JOIN users speaker ON speaker.id = p.speaker_user_id AND speaker.tenant_id = c.tenant_id
-				LEFT JOIN users reviewer ON reviewer.id = c.confirmed_by_user_id AND reviewer.tenant_id = c.tenant_id
-				WHERE c.tenant_id = ? AND c.status = 'confirmed' AND c.purged_at IS NULL
-				UNION ALL
-				SELECT 'referenceDocumentPassage' AS kind, p.id AS passage_id, d.id AS parent_id, d.name AS parent_name,
-					d.organization_id, NULL AS assignee_user_id, d.shared_to_child_organizations,
-					d.created_at AS recorded_at, p.text AS text, e.vector_json,
-					NULL AS speaker_user_id, NULL AS experience_start_year, NULL AS confirmed_by_user_id, d.document_kind AS document_kind, ${DOCUMENT_CURRENT_VERSION_SQL} AS is_current_version
-				FROM reference_document_passage_embeddings e
-				JOIN reference_document_passages p ON p.id = e.passage_id
-				JOIN reference_documents d ON d.id = p.reference_document_id
-				WHERE d.tenant_id = ? AND d.status = 'valid'`,
-			)
-			.bind(tenantId, tenantId)
-			.all<CandidateRow>();
-		return results.map((row): EvidenceCandidate => {
-			if (row.kind === "consultationPassage") {
-				if (row.assignee_user_id === null)
-					throw new Error(
-						`consultation passage ${row.passage_id} has no assignee`,
-					);
-				return {
-					kind: "consultationPassage",
-					passageId: row.passage_id,
-					consultationId: row.parent_id,
-					consultationTitle: row.parent_name,
-					organizationId: row.organization_id,
-					assigneeUserId: row.assignee_user_id,
-					parentId: row.parent_id,
-					recordedAt: row.recorded_at,
-					text: row.text,
-					vector: parseVector(row.vector_json),
-					trustSource: {
-						kind: "statement",
-						experienceYears: experienceYearsAt(
-							row.experience_start_year,
-							row.recorded_at,
-						),
-						speakerUserId: row.speaker_user_id,
-						confirmedByUserId: row.confirmed_by_user_id,
-					},
-				};
-			}
-			return {
-				kind: "referenceDocumentPassage",
-				passageId: row.passage_id,
-				referenceDocumentId: row.parent_id,
-				name: row.parent_name,
-				organizationId: row.organization_id,
-				sharedToChildOrganizations: row.shared_to_child_organizations === 1,
-				parentId: row.parent_id,
-				recordedAt: row.recorded_at,
-				text: row.text,
-				vector: parseVector(row.vector_json),
-				trustSource: {
-					kind: "document",
-					isCurrentVersion: currentVersionOf(row.is_current_version),
-					isOfficial: isOfficialDocumentKind(row.document_kind),
-				},
-			};
-		});
+		return listCandidatesFrom(this.database, tenantId, null);
 	}
 
 	async findConsultationPassage(
@@ -634,7 +572,111 @@ export class D1QuestionRepository {
 	}
 }
 
-export function createD1QuestionRepositories(database: D1BatchDatabase) {
+export function createD1QuestionRepositories(
+	database: D1BatchDatabase,
+	index?: EvidenceVectorIndex,
+) {
 	const repository = new D1QuestionRepository(database);
-	return { questions: repository, evidence: repository };
+	const search = new D1EvidenceCandidateSearch(database, index);
+	return {
+		questions: repository,
+		evidence: Object.assign(repository, {
+			searchCandidates: (
+				tenantId: string,
+				caller: QuestionCaller,
+				queryVector: number[],
+			) => search.searchCandidates(tenantId, caller, queryVector),
+		}),
+	};
+}
+
+const candidateIdFilter = (passageIds: readonly string[] | null): string =>
+	passageIds === null
+		? ""
+		: ` AND p.id IN (${inListPlaceholders(passageIds.length)})`;
+
+/**
+ * Reads evidence candidates with their current D1 state. With passageIds
+ * null every candidate of the tenant is read; otherwise only the named
+ * passages are read, and the state rule (confirmed, valid, not purged) is the
+ * same in both cases.
+ */
+export async function listCandidatesFrom(
+	database: D1RepositoryDatabase,
+	tenantId: string,
+	passageIds: readonly string[] | null,
+): Promise<EvidenceCandidate[]> {
+	const ids = passageIds ?? [];
+	const filter = candidateIdFilter(passageIds);
+	const { results } = await database
+		.prepare(
+			`SELECT 'consultationPassage' AS kind, p.id AS passage_id, c.id AS parent_id, c.title AS parent_name,
+				c.organization_id, c.assignee_user_id, NULL AS shared_to_child_organizations,
+				c.scheduled_at AS recorded_at, p.masked_text AS text, e.vector_json,
+				speaker.id AS speaker_user_id, speaker.experience_start_year, reviewer.id AS confirmed_by_user_id, NULL AS document_kind, NULL AS is_current_version
+			FROM consultation_passage_embeddings e
+			JOIN consultation_passages p ON p.id = e.passage_id
+			JOIN consultations c ON c.id = p.consultation_id
+			LEFT JOIN users speaker ON speaker.id = p.speaker_user_id AND speaker.tenant_id = c.tenant_id
+			LEFT JOIN users reviewer ON reviewer.id = c.confirmed_by_user_id AND reviewer.tenant_id = c.tenant_id
+			WHERE c.tenant_id = ? AND c.status = 'confirmed' AND c.purged_at IS NULL${filter}
+			UNION ALL
+			SELECT 'referenceDocumentPassage' AS kind, p.id AS passage_id, d.id AS parent_id, d.name AS parent_name,
+				d.organization_id, NULL AS assignee_user_id, d.shared_to_child_organizations,
+				d.created_at AS recorded_at, p.text AS text, e.vector_json,
+				NULL AS speaker_user_id, NULL AS experience_start_year, NULL AS confirmed_by_user_id, d.document_kind AS document_kind, ${DOCUMENT_CURRENT_VERSION_SQL} AS is_current_version
+			FROM reference_document_passage_embeddings e
+			JOIN reference_document_passages p ON p.id = e.passage_id
+			JOIN reference_documents d ON d.id = p.reference_document_id
+			WHERE d.tenant_id = ? AND d.status = 'valid'${filter}`,
+		)
+		.bind(tenantId, ...ids, tenantId, ...ids)
+		.all<CandidateRow>();
+
+	return results.map((row): EvidenceCandidate => {
+		if (row.kind === "consultationPassage") {
+			if (row.assignee_user_id === null)
+				throw new Error(
+					`consultation passage ${row.passage_id} has no assignee`,
+				);
+			return {
+				kind: "consultationPassage",
+				passageId: row.passage_id,
+				consultationId: row.parent_id,
+				consultationTitle: row.parent_name,
+				organizationId: row.organization_id,
+				assigneeUserId: row.assignee_user_id,
+				parentId: row.parent_id,
+				recordedAt: row.recorded_at,
+				text: row.text,
+				vector: parseVector(row.vector_json),
+				trustSource: {
+					kind: "statement",
+					experienceYears: experienceYearsAt(
+						row.experience_start_year,
+						row.recorded_at,
+					),
+					speakerUserId: row.speaker_user_id,
+					confirmedByUserId: row.confirmed_by_user_id,
+				},
+			};
+		}
+		return {
+			kind: "referenceDocumentPassage",
+			passageId: row.passage_id,
+			referenceDocumentId: row.parent_id,
+			name: row.parent_name,
+			organizationId: row.organization_id,
+			sharedToChildOrganizations: row.shared_to_child_organizations === 1,
+			parentId: row.parent_id,
+			recordedAt: row.recorded_at,
+			text: row.text,
+			vector: parseVector(row.vector_json),
+			trustSource: {
+				kind: "document",
+				isCurrentVersion: currentVersionOf(row.is_current_version),
+				isOfficial: isOfficialDocumentKind(row.document_kind),
+			},
+		};
+	});
 }

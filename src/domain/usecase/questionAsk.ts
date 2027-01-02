@@ -142,9 +142,13 @@ export async function questionAsk(
 	];
 
 	const visible = oneCandidatePerText(
-		(await ports.evidence.listCandidates(caller.tenantId)).filter((candidate) =>
-			isVisibleCandidate(candidate, caller),
-		),
+		(
+			await ports.evidence.searchCandidates(
+				caller.tenantId,
+				caller,
+				questionVector,
+			)
+		).filter((candidate) => isVisibleCandidate(candidate, caller)),
 	);
 	const ranked = rankEvidence(questionVector, visible);
 	const evidenceById = new Map(

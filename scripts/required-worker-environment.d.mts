@@ -5,6 +5,9 @@ export declare const requiredDeployVariableNames: readonly string[];
 export declare const paidSignUpRequiredDeployVariableNames: readonly string[];
 export declare const optionalDeployVariableNames: readonly string[];
 export declare const paidSignUpSwitchName: string;
+export declare function paidSignUpModeOf(
+	value: unknown,
+): "true" | "invited" | null;
 export declare const paidSignUpInvitedSecretName: string;
 export declare function requiredDeploySecretNames(
 	paidSignUpEnabled: boolean | "invited",
