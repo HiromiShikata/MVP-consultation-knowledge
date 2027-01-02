@@ -19,6 +19,11 @@ import type {
 	SpeakerRef,
 } from "../consultation/types";
 
+export type ScreenCaptureLimits = {
+	maxCount: number;
+	maxTotalBytes: number;
+};
+
 export type AiFailure = {
 	status: "failed";
 	reason: "unavailable" | "inputRejected" | "dailyLimit";
@@ -195,6 +200,10 @@ export interface ConsultationRepositories {
 		): Promise<ConsultationScreenCapture | null>;
 		listByRecording(recordingId: string): Promise<ConsultationScreenCapture[]>;
 		upsert(row: ConsultationScreenCapture): Promise<void>;
+		insertWithinLimits(
+			row: ConsultationScreenCapture,
+			limits: ScreenCaptureLimits,
+		): Promise<boolean>;
 	};
 	passages: {
 		listByConsultation(

@@ -187,6 +187,23 @@ export function recordingPortsOf(
 				state.screenCaptures
 					.filter((row) => row.recordingId === recordingId)
 					.sort((left, right) => left.sequence - right.sequence),
+			insertWithinLimits: async (row, limits) => {
+				const stored = state.screenCaptures.filter(
+					(left) => left.recordingId === row.recordingId,
+				);
+				if (stored.some((left) => left.sequence === row.sequence)) return false;
+				const storedBytes = stored.reduce(
+					(sum, left) => sum + left.byteSize,
+					0,
+				);
+				if (
+					stored.length >= limits.maxCount ||
+					storedBytes + row.byteSize > limits.maxTotalBytes
+				)
+					return false;
+				state.screenCaptures.push(row);
+				return true;
+			},
 			upsert: async (row) =>
 				replaceOrAdd(
 					state.screenCaptures,

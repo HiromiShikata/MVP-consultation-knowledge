@@ -3,6 +3,7 @@ import type {
 	ConsultationRecordingChunk,
 	ConsultationScreenCapture,
 } from "../../domain/consultation/types";
+import type { ScreenCaptureLimits } from "../../domain/usecase/consultationPorts";
 import type { ConsultationRecordingPorts } from "../../domain/usecase/consultationRecordingPorts";
 import type { D1RepositoryDatabase } from "./d1/D1RepositoryDatabase";
 
@@ -212,6 +213,29 @@ export class D1ConsultationRecordingRepository {
 				.bind(recordingId)
 				.all<CaptureRow>();
 			return rows.results.map(toCapture);
+		},
+		insertWithinLimits: async (
+			row: ConsultationScreenCapture,
+			limits: ScreenCaptureLimits,
+		) => {
+			const inserted = await this.db
+				.prepare(
+					"INSERT INTO consultation_screen_captures (recording_id, sequence, offset_ms, byte_size, object_key) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM consultation_screen_captures WHERE recording_id = ?) < ? AND (SELECT COALESCE(SUM(byte_size), 0) FROM consultation_screen_captures WHERE recording_id = ?) + ? <= ? ON CONFLICT (recording_id, sequence) DO NOTHING RETURNING sequence",
+				)
+				.bind(
+					row.recordingId,
+					row.sequence,
+					row.offsetMs,
+					row.byteSize,
+					row.objectKey,
+					row.recordingId,
+					limits.maxCount,
+					row.recordingId,
+					row.byteSize,
+					limits.maxTotalBytes,
+				)
+				.first<{ sequence: number }>();
+			return inserted !== null;
 		},
 		upsert: async (row: ConsultationScreenCapture) => {
 			await this.db
