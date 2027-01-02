@@ -58,6 +58,46 @@ export class D1TenantDataRepository implements TenantDataRepository {
 		return keys;
 	}
 
+	async listEvidenceVectorPassageIds(tenantId: string): Promise<string[]> {
+		const result = await this.db
+			.prepare(
+				`SELECT e.passage_id AS passage_id FROM consultation_passage_embeddings e
+				JOIN consultations c ON c.id = e.consultation_id WHERE c.tenant_id = ?
+				UNION
+				SELECT e.passage_id AS passage_id FROM reference_document_passage_embeddings e
+				JOIN reference_document_passages p ON p.id = e.passage_id
+				JOIN reference_documents d ON d.id = p.reference_document_id WHERE d.tenant_id = ?
+				UNION
+				SELECT passage_id FROM evidence_vector_outbox WHERE tenant_id = ?`,
+			)
+			.bind(tenantId, tenantId, tenantId)
+			.all<{ passage_id: string }>();
+		return result.results.map((row) => row.passage_id);
+	}
+
+	async enqueueEvidenceVectorDeletes(tenantId: string): Promise<void> {
+		await this.db
+			.prepare(
+				`INSERT INTO evidence_vector_outbox (tenant_id, kind, passage_id, operation)
+				SELECT ?, 'consultationPassage', e.passage_id, 'delete'
+				FROM consultation_passage_embeddings e
+				JOIN consultations c ON c.id = e.consultation_id
+				WHERE c.tenant_id = ? AND NOT EXISTS (
+					SELECT 1 FROM evidence_vector_outbox o
+					WHERE o.tenant_id = ? AND o.kind = 'consultationPassage' AND o.passage_id = e.passage_id AND o.operation = 'delete')
+				UNION ALL
+				SELECT ?, 'referenceDocumentPassage', e.passage_id, 'delete'
+				FROM reference_document_passage_embeddings e
+				JOIN reference_document_passages p ON p.id = e.passage_id
+				JOIN reference_documents d ON d.id = p.reference_document_id
+				WHERE d.tenant_id = ? AND NOT EXISTS (
+					SELECT 1 FROM evidence_vector_outbox o
+					WHERE o.tenant_id = ? AND o.kind = 'referenceDocumentPassage' AND o.passage_id = e.passage_id AND o.operation = 'delete')`,
+			)
+			.bind(tenantId, tenantId, tenantId, tenantId, tenantId, tenantId)
+			.run();
+	}
+
 	async listUserEmails(tenantId: string): Promise<string[]> {
 		const result = await this.db
 			.prepare(

@@ -138,7 +138,7 @@ export class D1EvidenceVectorSync {
 		return { enqueued, done };
 	}
 
-	async drain(limit: number): Promise<DrainResult> {
+	async drain(limit: number, nowIso?: string): Promise<DrainResult> {
 		const { results: rows } = await this.database
 			.prepare(
 				"SELECT id, tenant_id, kind, passage_id FROM evidence_vector_outbox ORDER BY id LIMIT ?",
@@ -150,11 +150,15 @@ export class D1EvidenceVectorSync {
 		const upserts: EvidenceVectorRecord[] = [];
 		const deletes = new Map<string, string[]>();
 		const seen = new Set<string>();
+		const dueTenants = new Map<string, boolean>();
 		for (const row of rows) {
 			const key = `${row.kind}:${row.passage_id}`;
 			if (seen.has(key)) continue;
 			seen.add(key);
-			const record = await this.currentRecord(row);
+			const due =
+				nowIso !== undefined &&
+				(await this.isDueForDeletion(row.tenant_id, nowIso, dueTenants));
+			const record = due ? null : await this.currentRecord(row);
 			if (record !== null) upserts.push(record);
 			else
 				deletes.set(row.tenant_id, [
@@ -181,19 +185,40 @@ export class D1EvidenceVectorSync {
 		return { drained: rows.length, failed: 0 };
 	}
 
-	async runUntilCaughtUp(maxRounds: number): Promise<CatchUpResult> {
+	async runUntilCaughtUp(
+		maxRounds: number,
+		nowIso?: string,
+	): Promise<CatchUpResult> {
 		let enqueued = 0;
 		let drained = 0;
 		let failed = 0;
 		for (let round = 0; round < maxRounds; round++) {
 			const page = await this.backfillPage(BACKFILL_PAGE_LIMIT);
 			enqueued += page.enqueued;
-			const result = await this.drain(DRAIN_LIMIT);
+			const result = await this.drain(DRAIN_LIMIT, nowIso);
 			drained += result.drained;
 			failed += result.failed;
 			if (page.done && result.drained === 0 && result.failed === 0) break;
 		}
 		return { enqueued, drained, failed };
+	}
+
+	private async isDueForDeletion(
+		tenantId: string,
+		nowIso: string,
+		cache: Map<string, boolean>,
+	): Promise<boolean> {
+		const cached = cache.get(tenantId);
+		if (cached !== undefined) return cached;
+		const row = await this.database
+			.prepare(
+				"SELECT 1 AS due FROM tenant_contracts WHERE tenant_id = ? AND status = 'ended' AND deletion_scheduled_at_iso IS NOT NULL AND deletion_scheduled_at_iso <= ?",
+			)
+			.bind(tenantId, nowIso)
+			.first<{ due: number }>();
+		const due = row !== null;
+		cache.set(tenantId, due);
+		return due;
 	}
 
 	/** The record the index should hold for a passage now, or null when it should hold none. */

@@ -206,7 +206,10 @@ const handler = {
 		if (controller.cron === EVIDENCE_VECTOR_DRAIN_CRON) {
 			const index = evidenceIndexOf(env);
 			if (index !== undefined)
-				await new D1EvidenceVectorSync(env.DB, index).runUntilCaughtUp(5);
+				await new D1EvidenceVectorSync(env.DB, index).runUntilCaughtUp(
+					5,
+					new Date().toISOString(),
+				);
 			return;
 		}
 		const deps = createDeps(env);
@@ -215,6 +218,7 @@ const handler = {
 			nowIso: new Date().toISOString(),
 			extra,
 			verifications: new D1UserEmailVerificationRepository(env.DB),
+			evidenceVectors: evidenceIndexOf(env),
 			runConsultationPurge: async () => {
 				const tenants = await deps.tenants.list();
 				const result = await ConsultationPurge(

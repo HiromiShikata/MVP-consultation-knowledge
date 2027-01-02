@@ -5,6 +5,8 @@ import type {
 } from "../../domain/usecase/evidenceVectorIndex";
 import { EVIDENCE_VECTOR_TOP_K } from "../../domain/question/evidenceVectorFilter";
 
+const VECTORIZE_BATCH_LIMIT = 1000;
+
 /** The subset of the Vectorize binding this adapter uses. */
 export type VectorizeIndexLike = {
 	upsert(
@@ -49,8 +51,10 @@ export class CloudflareEvidenceVectorIndex implements EvidenceVectorIndex {
 	}
 
 	async deleteByIds(_namespace: string, ids: string[]): Promise<void> {
-		if (ids.length === 0) return;
-		await this.binding.deleteByIds(ids);
+		for (let start = 0; start < ids.length; start += VECTORIZE_BATCH_LIMIT)
+			await this.binding.deleteByIds(
+				ids.slice(start, start + VECTORIZE_BATCH_LIMIT),
+			);
 	}
 
 	async query(input: {
