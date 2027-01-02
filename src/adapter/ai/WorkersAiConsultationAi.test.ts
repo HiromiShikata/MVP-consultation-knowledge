@@ -101,6 +101,7 @@ describe("request and response mapping", () => {
 			],
 			max_completion_tokens: 100,
 			chat_template_kwargs: { enable_thinking: false },
+			temperature: 0,
 			response_format: {
 				type: "json_schema",
 				json_schema: {
@@ -190,8 +191,8 @@ describe("request and response mapping", () => {
 				schema: {
 					type: "object",
 					properties: {
-						answerText: { type: ["string", "null"] },
 						answerable: { type: "boolean" },
+						answerText: { type: ["string", "null"] },
 						citedEvidenceIds: { type: "array", items: { type: "string" } },
 						conflictingEvidenceIds: {
 							type: "array",
@@ -199,8 +200,8 @@ describe("request and response mapping", () => {
 						},
 					},
 					required: [
-						"answerText",
 						"answerable",
+						"answerText",
 						"citedEvidenceIds",
 						"conflictingEvidenceIds",
 					],
@@ -222,6 +223,7 @@ describe("request and response mapping", () => {
 				messages: expect.any(Array),
 				max_completion_tokens: maxCompletionTokens,
 				chat_template_kwargs: { enable_thinking: false },
+				temperature: 0,
 				response_format: { type: "json_schema", json_schema: jsonSchema },
 			});
 		},
@@ -421,8 +423,10 @@ describe("WorkersAiConsultationAi", () => {
 			"max_completion_tokens",
 			"messages",
 			"response_format",
+			"temperature",
 		]);
 		expect(input.chat_template_kwargs).toEqual({ enable_thinking: false });
+		expect(input.temperature).toBe(0);
 		expect(typeof input.max_completion_tokens).toBe("number");
 		expect(Array.isArray(input.messages)).toBe(true);
 		for (const message of input.messages as {

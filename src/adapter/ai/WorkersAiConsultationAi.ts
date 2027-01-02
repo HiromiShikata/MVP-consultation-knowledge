@@ -123,6 +123,7 @@ export const buildChatInput = (
 	],
 	max_completion_tokens: maxTokens,
 	chat_template_kwargs: { enable_thinking: false },
+	temperature: 0,
 	response_format: {
 		type: "json_schema",
 		json_schema: {
@@ -234,8 +235,8 @@ const SUMMARY_REPLY_FORMAT: ReplyFormat = {
 const ANSWER_REPLY_FORMAT: ReplyFormat = {
 	name: "answer",
 	schema: schemaObject({
-		answerText: { type: ["string", "null"] },
 		answerable: schemaBoolean,
+		answerText: { type: ["string", "null"] },
 		citedEvidenceIds: schemaArray(schemaString),
 		conflictingEvidenceIds: schemaArray(schemaArray(schemaString)),
 	}),
