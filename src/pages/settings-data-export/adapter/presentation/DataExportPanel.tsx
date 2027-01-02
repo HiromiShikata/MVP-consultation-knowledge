@@ -22,6 +22,7 @@ import {
 import "./DataExportPanel.css";
 
 const stateLabel: Record<TenantDataExportState, string> = {
+	preparing: "準備中",
 	ready: "完了",
 	expired: "期限切れ",
 	failed: "失敗",

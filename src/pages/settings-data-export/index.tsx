@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { apiFailureMessage } from "../../adapter/presentation/apiFailureMessage";
 import { useSingleAction } from "../../adapter/presentation/useSingleAction";
 import { ApiError } from "../../adapter/repository/http/apiRequest";
@@ -11,6 +12,9 @@ import { useDataExportRead } from "./adapter/repository/useDataExportRead";
 import { dataExportStateOf } from "./domain/TenantDataExportView";
 import { useDocumentTitle } from "../useDocumentTitle";
 
+/** How often the page re-reads the history while an export is being prepared. */
+const PREPARING_POLL_MS = 30_000;
+
 export default function SettingsDataExportPage() {
 	useDocumentTitle("データの書き出し");
 	const { items, failure, reload } = useDataExportRead();
@@ -23,6 +27,14 @@ export default function SettingsDataExportPage() {
 			.filter((item) => dataExportStateOf(item, nowIso) === "ready")
 			.map((item) => item.id),
 	);
+	const preparing = (items ?? []).some(
+		(item) => dataExportStateOf(item, nowIso) === "preparing",
+	);
+	useEffect(() => {
+		if (!preparing) return;
+		const timer = setInterval(() => void reload(), PREPARING_POLL_MS);
+		return () => clearInterval(timer);
+	}, [preparing, reload]);
 	const billingForbidden =
 		billingFailure instanceof ApiError && billingFailure.status === 403;
 	return (

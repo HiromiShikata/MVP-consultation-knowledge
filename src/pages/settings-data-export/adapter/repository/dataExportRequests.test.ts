@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "../../../../domain/entity/Role";
 import type { TenantContract } from "../../../../domain/entity/TenantContract";
+import type { TenantDataExport } from "../../../../domain/entity/TenantDataExport";
+import { TenantDataExportStep } from "../../../../domain/usecase/TenantDataExportAdvance";
 import { InMemoryTenantAuditLogRepository } from "../../../../domain/usecase/testDoubles";
 import {
 	InMemoryObjectStorage,
@@ -75,6 +77,26 @@ describe("dataExportRequests", () => {
 			.buffer as ArrayBuffer;
 		const storage = new InMemoryObjectStorage();
 		await storage.put("recordings/a.mp4", videoBytes, "video/mp4");
+		const dataExports = new InMemoryTenantDataExportRepository();
+		const tenantData = new InMemoryTenantData({
+			tenants: [{ id: tenant.id }],
+			consultation_recordings: [
+				{
+					id: "rec-1",
+					tenant_id: tenant.id,
+					object_key: "recordings/a.mp4",
+				},
+			],
+			consultation_recording_chunks: [
+				{
+					recording_id: "rec-1",
+					sequence: 1,
+					tenant_id: tenant.id,
+					object_key: "recordings/a.mp4",
+					byte_size: 11,
+				},
+			],
+		});
 		const exporterRole: Role = {
 			id: "role-exporter",
 			tenantId: tenant.id,
@@ -104,19 +126,19 @@ describe("dataExportRequests", () => {
 				identity: {},
 				operatorErrors: {},
 				paidSignUp: { signUp: {}, billing: {} },
+				attemptLimits: {
+					reserve: async () => ({
+						allowed: true,
+						windowStartIso: "2026-12-28T00:00:00.000Z",
+					}),
+					release: async () => {},
+					deleteWindowsStartedBefore: async () => {},
+				},
+				hashCode: async (value: string) => `hashcode:${value}`,
 				audit: {
 					auditLogs: new InMemoryTenantAuditLogRepository(),
-					dataExports: new InMemoryTenantDataExportRepository(),
-					tenantData: new InMemoryTenantData({
-						tenants: [{ id: tenant.id }],
-						consultation_recordings: [
-							{
-								id: "rec-1",
-								tenant_id: tenant.id,
-								object_key: "recordings/a.mp4",
-							},
-						],
-					}),
+					dataExports,
+					tenantData,
 					objectStorage: storage,
 					newId: () => "export-1",
 				},
@@ -138,7 +160,21 @@ describe("dataExportRequests", () => {
 			return app.request(String(input), { ...init, headers });
 		});
 		const created = await requestDataExport();
-		expect(created.status).toBe("ready");
+		expect(created.status).toBe("preparing");
+		let current: TenantDataExport | undefined = dataExports.exports[0];
+		for (let i = 0; i < 1000 && current?.status === "preparing"; i++)
+			current = (
+				await TenantDataExportStep(
+					{
+						tenantData,
+						dataExports,
+						objectStorage: storage,
+						clock: { nowIso: () => "2026-12-28T00:00:00.000Z" },
+					},
+					current,
+				)
+			).dataExport;
+		expect(current?.status).toBe("ready");
 		await expect(listDataExportFiles(created.id)).resolves.toEqual({
 			items: [{ index: 0, name: "a.mp4", sizeBytes: 11 }],
 		});

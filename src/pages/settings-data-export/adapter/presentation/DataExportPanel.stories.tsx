@@ -16,7 +16,7 @@ const shared = {
 
 const item = (
 	id: string,
-	status: "ready" | "failed",
+	status: "preparing" | "ready" | "failed",
 	expiresAtIso: string,
 ) => ({
 	id,
@@ -27,6 +27,34 @@ const item = (
 });
 
 const ready = item("export-ready", "ready", "2027-01-03T01:14:00Z");
+
+export const Preparing = {
+	args: {
+		...shared,
+		items: [item("export-preparing", "preparing", "2027-01-03T01:14:00Z")],
+	},
+};
+export const Failed = {
+	args: {
+		...shared,
+		items: [item("export-failed", "failed", "2027-01-03T01:14:00Z")],
+	},
+};
+export const Ready = {
+	args: {
+		...shared,
+		items: [ready],
+		fileLists: {
+			"export-ready": {
+				state: "loaded",
+				files: [
+					{ index: 0, name: "r-a-1.webm", sizeBytes: 1234567 },
+					{ index: 1, name: "r-a-2.webm", sizeBytes: 2345678 },
+				],
+			},
+		},
+	},
+};
 
 export const Empty = { args: { ...shared, items: [] } };
 export const Creating = { args: { ...shared, items: [], creating: true } };

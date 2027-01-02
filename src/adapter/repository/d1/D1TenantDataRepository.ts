@@ -6,10 +6,13 @@ import {
 	TENANT_STORED_OBJECT_COLUMNS,
 } from "../../../domain/entity/TenantDataTable";
 import type {
+	TenantDataExportFileRowPage,
+	TenantDataExportRowPage,
 	TenantDataRepository,
-	TenantDataRow,
 } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
+
+const columnNameCache = new Map<string, string[]>();
 
 const scopeOf = (table: string): string => {
 	const owned = TENANT_OWNED_TABLES.find((entry) => entry.table === table);
@@ -32,12 +35,66 @@ export class D1TenantDataRepository implements TenantDataRepository {
 		return result.results.map((row) => row.tenant_id);
 	}
 
-	async listRows(tenantId: string, table: string): Promise<TenantDataRow[]> {
+	async listExportRows(input: {
+		tenantId: string;
+		table: string;
+		excludeColumns: string[];
+		afterRowid: number;
+		limit: number;
+	}): Promise<TenantDataExportRowPage> {
+		const columns = (await this.columnsOf(input.table)).filter(
+			(column) => !input.excludeColumns.includes(column),
+		);
 		const result = await this.db
-			.prepare(`SELECT * FROM ${table} WHERE ${scopeOf(table)}`)
-			.bind(tenantId)
-			.all<TenantDataRow>();
-		return result.results;
+			.prepare(
+				`SELECT rowid AS export_rowid, ${columns.join(", ")} FROM ${input.table} WHERE ${scopeOf(input.table)} AND rowid > ? ORDER BY rowid LIMIT ?`,
+			)
+			.bind(input.tenantId, input.afterRowid, input.limit)
+			.all<Record<string, unknown>>();
+		return {
+			rows: result.results.map((record) => {
+				const { export_rowid: rowid, ...row } = record;
+				return { rowid: Number(rowid), row };
+			}),
+		};
+	}
+
+	async listExportFileRows(input: {
+		tenantId: string;
+		source: { table: string; keyColumn: string; sizeColumn: string | null };
+		afterRowid: number;
+		limit: number;
+	}): Promise<TenantDataExportFileRowPage> {
+		const { table, keyColumn, sizeColumn } = input.source;
+		const result = await this.db
+			.prepare(
+				`SELECT rowid AS export_rowid, ${keyColumn} AS file_key, ${sizeColumn ?? "NULL"} AS file_size FROM ${table} WHERE ${scopeOf(table)} AND rowid > ? ORDER BY rowid LIMIT ?`,
+			)
+			.bind(input.tenantId, input.afterRowid, input.limit)
+			.all<{
+				export_rowid: number;
+				file_key: string;
+				file_size: number | null;
+			}>();
+		return {
+			files: result.results.map((row) => ({
+				rowid: Number(row.export_rowid),
+				key: row.file_key,
+				sizeBytes: typeof row.file_size === "number" ? row.file_size : null,
+			})),
+		};
+	}
+
+	/** The column names of a table, read once per isolate. The table names come from code, never from input. */
+	private async columnsOf(table: string): Promise<string[]> {
+		const cached = columnNameCache.get(table);
+		if (cached !== undefined) return cached;
+		const result = await this.db
+			.prepare(`PRAGMA table_info(${table})`)
+			.all<{ name: string }>();
+		const names = result.results.map((row) => row.name);
+		columnNameCache.set(table, names);
+		return names;
 	}
 
 	async listObjectKeys(tenantId: string): Promise<string[]> {
