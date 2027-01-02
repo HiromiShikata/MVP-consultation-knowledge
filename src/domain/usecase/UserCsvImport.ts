@@ -33,7 +33,7 @@ export async function UserCsvImport(
 		newInvitationToken: () => string;
 		hashToken?: (value: string) => Promise<string>;
 		isUserChangeAllowed: (change: UserCsvChange) => Promise<boolean>;
-		isRoleGrantAllowed: (role: Role) => Promise<boolean>;
+		isRoleGrantAllowed: (role: Role, change: UserCsvChange) => Promise<boolean>;
 	},
 	input: { tenantId: string; csvText: string },
 ) {
@@ -69,14 +69,13 @@ export async function UserCsvImport(
 			input.tenantId,
 			row.email,
 		);
-		if (
-			!(await deps.isUserChangeAllowed({
-				existingUser,
-				organizationId: organization.id,
-			}))
-		)
+		const change: UserCsvChange = {
+			existingUser,
+			organizationId: organization.id,
+		};
+		if (!(await deps.isUserChangeAllowed(change)))
 			errors.push({ line, message: "この利用者または組織は変更できません" });
-		if (!(await deps.isRoleGrantAllowed(role)))
+		if (!(await deps.isRoleGrantAllowed(role, change)))
 			errors.push({ line, message: "このロールは付与できません" });
 		plannedRows.push({
 			row,

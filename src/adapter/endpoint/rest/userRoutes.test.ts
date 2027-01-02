@@ -217,13 +217,15 @@ describe("user CSV import authorization", () => {
 		const response = await importCsv(
 			app,
 			cookie,
-			`${csvHeader}例 次郎,colleague@example.com,業務支援部,閲覧のみ\n`,
+			`${csvHeader}例 次郎,colleague@example.com,業務支援部,${careManagerRole.name}\n`,
 		);
 		expect(response.status).toBe(200);
 		const colleague = await app.request(`/api/users/${colleagueUser.id}`, {
 			headers: { cookie },
 		});
-		expect(await colleague.json()).toMatchObject({ roleIds: [viewerRole.id] });
+		expect(await colleague.json()).toMatchObject({
+			roleIds: [careManagerRole.id],
+		});
 	});
 });
 
