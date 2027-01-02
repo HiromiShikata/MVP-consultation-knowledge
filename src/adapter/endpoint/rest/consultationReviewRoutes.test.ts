@@ -107,6 +107,7 @@ function fixtureFor(
 		consultationStatus?: "awaitingReview" | "transcribing";
 		complete?: boolean;
 		withPassage?: boolean;
+		reviewerScope?: Role["viewScope"];
 	} = {},
 ): Fixture {
 	const reviewer = userOf("reviewer", root.id);
@@ -120,12 +121,26 @@ function fixtureFor(
 		tenantId: "tenant-other",
 	});
 	const roles = [
-		roleOf("role-review", ["reviewConsultation"], { kind: "wholeTenant" }),
+		roleOf(
+			"role-review",
+			["reviewConsultation"],
+			options.reviewerScope ?? {
+				kind: "wholeTenant",
+			},
+		),
 		roleOf("role-record", ["recordConsultation"], { kind: "ownConsultations" }),
 		roleOf("role-ask", ["askQuestion"], { kind: "ownConsultations" }),
+		roleOf("role-record-care", ["recordConsultation"], {
+			kind: "selectedOrganizations",
+			organizationIds: [care.id],
+			includeChildren: false,
+		}),
 	];
 	const grants = [
 		{ userId: reviewer.id, roleId: "role-review" },
+		...(options.reviewerScope
+			? [{ userId: reviewer.id, roleId: "role-record-care" }]
+			: []),
 		{ userId: recorder.id, roleId: "role-record" },
 		{ userId: outsider.id, roleId: "role-ask" },
 		{ userId: otherRecorder.id, roleId: "role-record" },
@@ -442,6 +457,21 @@ describe("consultation review routes", () => {
 				expect(result.json).toMatchObject({ error: { code: expectedCode } });
 		},
 	);
+
+	it("does not show the original text to a reviewer whose review permission covers only another organization", async () => {
+		const fixture = fixtureFor({
+			reviewerScope: {
+				kind: "selectedOrganizations",
+				organizationIds: [root.id],
+				includeChildren: false,
+			},
+		});
+		const reviewer = await call(fixture, "GET", "/passages", "token-reviewer");
+		expect(reviewer.status).toBe(200);
+		expect(reviewer.json).toMatchObject({
+			items: [expect.not.objectContaining({ text: expect.anything() })],
+		});
+	});
 
 	it("hides the original text and note from a recorder but shows them to a reviewer", async () => {
 		const fixture = fixtureFor();
