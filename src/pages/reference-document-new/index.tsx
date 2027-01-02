@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useReferenceDocumentPreviousVersions } from "./adapter/repository/useReferenceDocumentPreviousVersions";
 import { ApiError } from "../../adapter/repository/http/apiRequest";
 import { navigateInApp } from "../../adapter/presentation/navigateInApp";
@@ -48,6 +48,7 @@ export default function ReferenceDocumentNewPage({
 		useState<ReferenceDocumentContentType | null>(null);
 	const [errors, setErrors] = useState<ReferenceDocumentFormErrors>({});
 	const [busy, setBusy] = useState(false);
+	const selectionGeneration = useRef(0);
 	const listHref = `/t/${tenantSlug}/reference-documents`;
 	if (!canManage)
 		return (
@@ -66,8 +67,10 @@ export default function ReferenceDocumentNewPage({
 	if (manageable.status === "loading" || previousDocuments.status === "loading")
 		return <p>読み込み中</p>;
 	const onFileSelected = (file: File) => {
+		const generation = selectionGeneration.current + 1;
+		selectionGeneration.current = generation;
 		if (isReferenceDocumentPdfFile(file.name)) {
-			onPdfSelected(file);
+			onPdfSelected(file, generation);
 			return;
 		}
 		const type = referenceDocumentContentTypeOf(file.name);
@@ -78,25 +81,29 @@ export default function ReferenceDocumentNewPage({
 			setErrors({ file: FILE_FORMAT_MESSAGE });
 			return;
 		}
+		setValues((current) => ({
+			...current,
+			fileName: file.name,
+			name: referenceDocumentNameAfterFileSelected({
+				currentName: current.name,
+				previousFileName: current.fileName,
+				fileName: file.name,
+			}),
+		}));
 		file
 			.text()
 			.then((content) => {
+				if (selectionGeneration.current !== generation) return;
 				setText(content);
 				setContentType(type);
-				setValues((current) => ({
-					...current,
-					fileName: file.name,
-					name: referenceDocumentNameAfterFileSelected({
-						currentName: current.name,
-						previousFileName: current.fileName,
-						fileName: file.name,
-					}),
-				}));
 				setErrors((current) => ({ ...current, file: undefined }));
 			})
-			.catch(() => setErrors({ file: "ファイルを読み込めませんでした" }));
+			.catch(() => {
+				if (selectionGeneration.current === generation)
+					setErrors({ file: "ファイルを読み込めませんでした" });
+			});
 	};
-	const onPdfSelected = (file: File) => {
+	const onPdfSelected = (file: File, generation: number) => {
 		setText(null);
 		setContentType(null);
 		setErrors((current) => ({ ...current, file: undefined }));
@@ -113,6 +120,7 @@ export default function ReferenceDocumentNewPage({
 			.arrayBuffer()
 			.then((data) => extractPdfText(data))
 			.then((extraction) => {
+				if (selectionGeneration.current !== generation) return;
 				if (!extraction.ok) {
 					setErrors({ file: pdfErrorMessageOf(extraction.reason) });
 					return;
@@ -121,7 +129,10 @@ export default function ReferenceDocumentNewPage({
 				setContentType("text/plain");
 				setErrors((current) => ({ ...current, file: undefined }));
 			})
-			.catch(() => setErrors({ file: "PDF を読み込めませんでした" }));
+			.catch(() => {
+				if (selectionGeneration.current === generation)
+					setErrors({ file: "PDF を読み込めませんでした" });
+			});
 	};
 	const submit = () => {
 		const nextErrors: ReferenceDocumentFormErrors = {};

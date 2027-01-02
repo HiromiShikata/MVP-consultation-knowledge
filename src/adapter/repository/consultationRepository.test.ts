@@ -2,11 +2,33 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
 	createConsultationAppHarness,
 	ids,
+	sessionTokens,
 } from "../endpoint/rest/consultationAppHarness";
 import { D1ConsultationRepository } from "./consultationRepository";
 
 let harness: ReturnType<typeof createConsultationAppHarness>;
 let repository: D1ConsultationRepository;
+
+function createD1CompatibleDatabase() {
+	return {
+		prepare(query: string) {
+			const statement = harness.db.prepare(query);
+			return {
+				bind(...values: unknown[]) {
+					const bound = statement.bind(...values);
+					return {
+						all: bound.all,
+						first: bound.first,
+						run: async () => {
+							const result = (await bound.run()) as { changes?: number };
+							return { meta: { changes: result.changes ?? 0 } };
+						},
+					};
+				},
+			};
+		},
+	};
+}
 
 function seedExpiredConsultation(retentionUntilAt: string) {
 	const sql = harness.sqlite;
@@ -87,5 +109,50 @@ describe("D1ConsultationRepository purge", () => {
 		expect(
 			await repository.consultations.findById(ids.tenant, "c-old"),
 		).toMatchObject({ purgedAt: "2026-12-28T00:00:00.000Z" });
+	});
+});
+
+describe("D1ConsultationRepository consents", () => {
+	it("inserts only the first consent decision for a participant", async () => {
+		repository = new D1ConsultationRepository(createD1CompatibleDatabase());
+		const response = await harness.request("/consultations", {
+			method: "POST",
+			token: sessionTokens.aoki,
+			body: {
+				title: "同意の記録",
+				assigneeUserId: ids.aoki,
+				organizationId: ids.headDesk,
+				referenceDocumentIds: [ids.document],
+				participants: [{ displayName: "顧客 担当A" }],
+			},
+		});
+		const consultation = (await response.json()) as {
+			participants: { id: string }[];
+		};
+		const participantId = consultation.participants[0].id;
+		const consent = {
+			participantId,
+			decision: "granted" as const,
+			privacyNoticeVersionId: ids.notice,
+			decidedByUserId: ids.aoki,
+			decidedAt: "2026-12-28T00:00:00.000Z",
+		};
+
+		expect(await repository.consents.insertIfAbsent(consent)).toBe(true);
+		expect(
+			await repository.consents.insertIfAbsent({
+				...consent,
+				decision: "declined",
+			}),
+		).toBe(false);
+		expect(await repository.consents.insertIfAbsent(consent)).toBe(false);
+
+		expect(
+			harness.sqlite
+				.prepare(
+					"SELECT decision FROM consultation_consents WHERE participant_id = ?",
+				)
+				.get(participantId),
+		).toEqual({ decision: "granted" });
 	});
 });

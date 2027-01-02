@@ -69,6 +69,109 @@ const NOW = "2026-12-28T00:00:00.000Z";
 
 describe("ConsultationConsentDecide", () => {
 	it.each([
+		{ name: "same decision", decision: "granted" as const, ok: true },
+		{ name: "different decision", decision: "declined" as const, ok: false },
+	])("handles an insert race with a $name", async ({ decision, ok }) => {
+		const stored = { ...granted };
+		let reads = 0;
+		const { value } = repos([]);
+		value.consents = {
+			listByConsultation: async () => {
+				reads += 1;
+				return reads === 1 ? [] : [stored];
+			},
+			insertIfAbsent: async () => false,
+			upsert: async () => undefined,
+		};
+		const result = await ConsultationConsentDecide(value, {
+			consultation: consultation("registered"),
+			participantId: "p1",
+			decision,
+			privacyNoticeVersionId: "notice-2",
+			actorUserId: "u",
+			nowIso: NOW,
+		});
+		if (ok) {
+			expect(result).toEqual({ ok: true, consent: stored, changed: false });
+		} else {
+			expect(result).toEqual({
+				ok: false,
+				reason: "consentAlreadyDecided",
+			});
+		}
+	});
+
+	it("allows only one winner when opposite decisions race", async () => {
+		const stored: ConsultationConsent[] = [];
+		let reads = 0;
+		let releaseReads!: () => void;
+		const bothRead = new Promise<void>((resolve) => {
+			releaseReads = resolve;
+		});
+		const value = repos([]).value;
+		value.consents = {
+			listByConsultation: async () => {
+				reads += 1;
+				if (reads === 2) releaseReads();
+				await bothRead;
+				return [...stored];
+			},
+			upsert: async (row: ConsultationConsent) => {
+				stored.push(row);
+			},
+		};
+		const input = (decision: "granted" | "declined") => ({
+			consultation: consultation("registered"),
+			participantId: "p1",
+			decision,
+			privacyNoticeVersionId: "notice-2",
+			actorUserId: "u",
+			nowIso: NOW,
+		});
+		const results = await Promise.all([
+			ConsultationConsentDecide(value, input("granted")),
+			ConsultationConsentDecide(value, input("declined")),
+		]);
+		expect(results.filter((result) => result.ok)).toHaveLength(1);
+		expect(results.filter((result) => !result.ok)).toHaveLength(1);
+		expect(results.find((result) => !result.ok)).toEqual({
+			ok: false,
+			reason: "consentAlreadyDecided",
+		});
+		expect(stored).toHaveLength(1);
+		const later = await ConsultationConsentDecide(
+			value,
+			input(stored[0].decision === "granted" ? "declined" : "granted"),
+		);
+		expect(later).toEqual({ ok: false, reason: "consentAlreadyDecided" });
+	});
+
+	it("rejects a sequential decision that differs from the stored decision", async () => {
+		const { value } = repos([]);
+		const stored: ConsultationConsent[] = [];
+		value.consents = {
+			listByConsultation: async () => stored,
+			upsert: async (row: ConsultationConsent) => void stored.push(row),
+		};
+		const input = (decision: "granted" | "declined") => ({
+			consultation: consultation("registered"),
+			participantId: "p1",
+			decision,
+			privacyNoticeVersionId: "notice-2",
+			actorUserId: "u",
+			nowIso: NOW,
+		});
+		expect(
+			await ConsultationConsentDecide(value, input("declined")),
+		).toMatchObject({ ok: true });
+		expect(await ConsultationConsentDecide(value, input("granted"))).toEqual({
+			ok: false,
+			reason: "consentAlreadyDecided",
+		});
+		expect(stored[0]?.decision).toBe("declined");
+	});
+
+	it.each([
 		{
 			name: "records a new decision on a registered consultation",
 			status: "registered" as const,

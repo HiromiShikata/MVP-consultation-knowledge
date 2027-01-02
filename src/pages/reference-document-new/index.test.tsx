@@ -16,7 +16,28 @@ vi.mock("../../adapter/repository/http/apiRequest", async () => {
 	};
 });
 
-const extractPdfText = vi.fn();
+const { extractPdfText, createReferenceDocument } = vi.hoisted(() => ({
+	extractPdfText: vi.fn(),
+	createReferenceDocument: vi.fn(),
+}));
+vi.mock(
+	"../reference-documents/adapter/repository/useReferenceDocuments",
+	async () => {
+		const actual = await vi.importActual<
+			typeof import("../reference-documents/adapter/repository/useReferenceDocuments")
+		>("../reference-documents/adapter/repository/useReferenceDocuments");
+		return {
+			...actual,
+			createReferenceDocument: (
+				...args: Parameters<typeof actual.createReferenceDocument>
+			) =>
+				createReferenceDocument.getMockImplementation()
+					? createReferenceDocument(...args)
+					: actual.createReferenceDocument(...args),
+		};
+	},
+);
+
 vi.mock("./adapter/pdf/extractPdfText", () => ({
 	extractPdfText: (...args: unknown[]) => extractPdfText(...args),
 }));
@@ -38,6 +59,7 @@ const textFile = (name: string) =>
 afterEach(() => {
 	apiRequest.mockReset();
 	extractPdfText.mockReset();
+	createReferenceDocument.mockReset();
 });
 
 describe("ReferenceDocumentNewPage", () => {
@@ -154,4 +176,84 @@ describe("ReferenceDocumentNewPage", () => {
 			"AI の本日の利用量の上限に達したため、資料を登録できませんでした。1 日の利用量は日本時間の毎日 9:00 にリセットされます。設定や利用状況によっては、その後も AI を利用できない場合があります",
 		);
 	});
+	it.each([
+		{ name: "PDF then text", first: "pdf", second: "text" },
+		{ name: "text then PDF", first: "text", second: "pdf" },
+	])(
+		"keeps the submitted name and text from the latest $name selection",
+		async ({ first, second }) => {
+			apiRequest.mockResolvedValue(manageable);
+			createReferenceDocument.mockResolvedValue(undefined);
+			let resolvePdf!: (value: { ok: true; text: string }) => void;
+			let resolveText!: (value: string) => void;
+			const pdfExtraction = new Promise<{ ok: true; text: string }>(
+				(resolve) => {
+					resolvePdf = resolve;
+				},
+			);
+			const textRead = new Promise<string>((resolve) => {
+				resolveText = resolve;
+			});
+			extractPdfText.mockReturnValue(pdfExtraction);
+			const makeFile = (
+				file: File,
+				method: "text" | "arrayBuffer",
+				value: Promise<unknown>,
+			) => {
+				Object.defineProperty(file, method, { value: () => value });
+				return file;
+			};
+			const pdf = makeFile(
+				pdfFile("policy.pdf"),
+				"arrayBuffer",
+				Promise.resolve(new ArrayBuffer(1)),
+			);
+			const text = makeFile(
+				new File(["text"], "latest.md", { type: "text/markdown" }),
+				"text",
+				textRead,
+			);
+			render(
+				<ReferenceDocumentNewPage
+					tenantSlug="sample-kintai"
+					permissions={["manageReferenceDocuments"]}
+				/>,
+			);
+			const input = await screen.findByLabelText(/ファイル/, {
+				selector: "input",
+			});
+			const selections = { pdf, text };
+			fireEvent.change(input, {
+				target: { files: [selections[first as "pdf" | "text"]] },
+			});
+			fireEvent.change(input, {
+				target: { files: [selections[second as "pdf" | "text"]] },
+			});
+			if (second === "text") resolveText("latest text");
+			if (second === "pdf") resolvePdf({ ok: true, text: "latest PDF text" });
+			if (first === "pdf") resolvePdf({ ok: true, text: "stale PDF text" });
+			if (first === "text") resolveText("stale text");
+			await waitFor(() =>
+				expect(
+					screen.getByText(second === "pdf" ? "policy.pdf" : "latest.md"),
+				).toBeInTheDocument(),
+			);
+			fireEvent.change(screen.getByLabelText("見られる組織"), {
+				target: { value: "org-care" },
+			});
+			const form = screen
+				.getByRole("button", { name: "資料を登録" })
+				.closest("form");
+			if (!form) throw new Error("form not found");
+			fireEvent.submit(form);
+			await waitFor(() =>
+				expect(createReferenceDocument).toHaveBeenCalledTimes(1),
+			);
+			const payload = createReferenceDocument.mock.calls[0][0];
+			expect(payload.name).toBe(second === "pdf" ? "policy" : "latest");
+			expect(payload.text).toBe(
+				second === "pdf" ? "latest PDF text" : "latest text",
+			);
+		},
+	);
 });
