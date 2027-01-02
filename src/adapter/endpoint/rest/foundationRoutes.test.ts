@@ -244,7 +244,7 @@ describe("foundation routes", () => {
 			"/api/roles",
 			jsonRequest("POST", {
 				name: "x",
-				permissions: ["manageContract"],
+				permissions: ["unknownPermissionKey"],
 				viewScope: { kind: "wholeTenant" },
 			}),
 		);

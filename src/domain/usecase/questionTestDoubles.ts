@@ -165,6 +165,7 @@ export function inMemoryQuestionPorts(input: {
 		},
 		evidence: {
 			listCandidates: async () => [...state.candidates],
+			searchCandidates: async () => [...state.candidates],
 			findConsultationPassage: async (_tenantId, passageId) =>
 				state.consultationSources.get(passageId) ?? null,
 			findReferencePassage: async (_tenantId, passageId) =>

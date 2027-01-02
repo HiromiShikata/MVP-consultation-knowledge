@@ -25,7 +25,7 @@ describe("RoleDefinitionCheck", () => {
 			name: "rejects an unknown permission",
 			input: {
 				name: "x",
-				permissions: ["manageContract"],
+				permissions: ["unknownPermissionKey"],
 				viewScope: { kind: "wholeTenant" } as const,
 			},
 			reason: "unknownPermission",

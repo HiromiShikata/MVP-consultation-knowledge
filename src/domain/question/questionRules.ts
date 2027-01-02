@@ -69,14 +69,13 @@ export function oneCandidatePerText<
 		});
 }
 
-export function rankEvidence<T extends { passageId: string; vector: number[] }>(
-	questionVector: number[],
-	candidates: T[],
-): ScoredEvidence<T>[] {
+export function rankEvidence<
+	T extends { passageId: string; vector?: number[]; similarity?: number },
+>(questionVector: number[], candidates: T[]): ScoredEvidence<T>[] {
 	return candidates
 		.map((evidence) => ({
 			evidence,
-			score: cosineSimilarity(questionVector, evidence.vector),
+			score: similarityOf(questionVector, evidence),
 		}))
 		.filter((scored) => scored.score >= EVIDENCE_MIN_SCORE)
 		.sort((left, right) =>
@@ -85,6 +84,18 @@ export function rankEvidence<T extends { passageId: string; vector: number[] }>(
 				: left.evidence.passageId.localeCompare(right.evidence.passageId),
 		)
 		.slice(0, EVIDENCE_MAX_COUNT);
+}
+
+function similarityOf(
+	questionVector: number[],
+	evidence: { passageId: string; vector?: number[]; similarity?: number },
+): number {
+	if (evidence.similarity !== undefined) return evidence.similarity;
+	if (evidence.vector === undefined)
+		throw new Error(
+			`evidence ${evidence.passageId} has no vector or similarity`,
+		);
+	return cosineSimilarity(questionVector, evidence.vector);
 }
 
 export function timeLabelOf(startMs: number): string {

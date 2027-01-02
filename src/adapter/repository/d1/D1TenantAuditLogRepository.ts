@@ -12,7 +12,7 @@ import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
 type Row = {
 	id: string;
 	tenant_id: string;
-	user_id: string;
+	user_id: string | null;
 	action: TenantAuditAction;
 	target_type: TenantAuditTargetType;
 	target_id: string | null;

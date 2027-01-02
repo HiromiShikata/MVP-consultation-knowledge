@@ -10,8 +10,12 @@ import type {
 import type { OrganizationViewScope } from "../consultation/consultationVisibility";
 import type { ConsultationAi } from "./consultationPorts";
 import type { Clock } from "./adapter-interface/repository";
+import type { TenantMonthlyUsageGate } from "./tenantMonthlyUsageLimit";
 
-export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
+export type EvidenceCandidate = {
+	trustSource?: EvidenceTrustSource;
+	similarity?: number;
+} & (
 	| {
 			kind: "consultationPassage";
 			passageId: string;
@@ -24,7 +28,7 @@ export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
 			/** The consultation's scheduled date and time (ISO 8601, UTC). */
 			recordedAt: string;
 			text: string;
-			vector: number[];
+			vector?: number[];
 	  }
 	| {
 			kind: "referenceDocumentPassage";
@@ -38,7 +42,7 @@ export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
 			/** The reference document's registration date and time (ISO 8601, UTC). */
 			recordedAt: string;
 			text: string;
-			vector: number[];
+			vector?: number[];
 	  }
 );
 
@@ -129,6 +133,7 @@ export type QuestionPorts = {
 	ai: ConsultationAi;
 	clock: Clock;
 	newId: () => string;
+	tenantUsage?: TenantMonthlyUsageGate;
 	questions: {
 		findById(tenantId: string, id: string): Promise<Question | null>;
 		listByAsker(
@@ -152,6 +157,16 @@ export type QuestionPorts = {
 	};
 	evidence: {
 		listCandidates(tenantId: string): Promise<EvidenceCandidate[]>;
+		/**
+		 * Candidates the caller may be shown, found for the question vector. The
+		 * result is a superset of the visible candidates; the caller applies the
+		 * exact visibility rule to it.
+		 */
+		searchCandidates(
+			tenantId: string,
+			caller: QuestionCaller,
+			queryVector: number[],
+		): Promise<EvidenceCandidate[]>;
 		findConsultationPassage(
 			tenantId: string,
 			passageId: string,

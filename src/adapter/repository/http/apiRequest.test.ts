@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiRequest, errorCodeOf } from "./apiRequest";
+import { CONTRACT_NOT_ACTIVE_EVENT } from "./contractNotActive";
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -53,6 +54,33 @@ describe("apiRequest", () => {
 		);
 		expect(failure).toBeInstanceOf(ApiError);
 		expect(failure).toMatchObject({ status: 403, code: "tenantStopped", body });
+	});
+
+	it("announces the contract stop when the API refuses a contract as not active", async () => {
+		const target = new EventTarget();
+		vi.stubGlobal("window", target);
+		const announced = vi.fn();
+		target.addEventListener(CONTRACT_NOT_ACTIVE_EVENT, announced);
+		stubFetch(
+			Response.json({ error: { code: "contractNotActive" } }, { status: 403 }),
+		);
+		const failure = await apiRequest("/login", { method: "POST" }).catch(
+			(error: unknown) => error,
+		);
+		expect(failure).toMatchObject({ status: 403, code: "contractNotActive" });
+		expect(announced).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not announce a contract stop for other refusals", async () => {
+		const target = new EventTarget();
+		vi.stubGlobal("window", target);
+		const announced = vi.fn();
+		target.addEventListener(CONTRACT_NOT_ACTIVE_EVENT, announced);
+		stubFetch(
+			Response.json({ error: { code: "tenantStopped" } }, { status: 403 }),
+		);
+		await apiRequest("/me").catch(() => undefined);
+		expect(announced).not.toHaveBeenCalled();
 	});
 
 	it("keeps a non-JSON failure body as null", async () => {

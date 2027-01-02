@@ -1,4 +1,11 @@
 import type { PermissionKey } from "../../../domain/entity/Permission";
+import type { FeatureFlags } from "./appRoute";
+import { settingsTabItems } from "./settingsTabs";
+
+const FLAGS_OFF: FeatureFlags = {
+	paidSignUpEnabled: false,
+	passwordResetEnabled: false,
+};
 
 export type ShellNavigationKey =
 	| "home"
@@ -44,16 +51,26 @@ export function shellNavigationItems({
 	tenantSlug,
 	permissions,
 	isSuperAdmin,
+	flags = FLAGS_OFF,
 }: {
 	tenantSlug: string;
 	permissions: readonly PermissionKey[];
 	isSuperAdmin: boolean;
+	flags?: FeatureFlags;
 }): ShellNavigationItem[] {
 	const anyOf = (required: readonly PermissionKey[]) =>
 		required.some((permission) => permissions.includes(permission));
+	const settingsTabs = settingsTabItems({
+		tenantSlug,
+		permissions,
+		flags,
+		current: null,
+	}).filter((tab) => tab.key !== "account");
 	const settingsHref = permissions.includes("manageTenantSettings")
 		? `/t/${tenantSlug}/settings/general`
-		: `/t/${tenantSlug}/settings/organizations`;
+		: permissions.includes("manageUsersAndOrganizations")
+			? `/t/${tenantSlug}/settings/organizations`
+			: (settingsTabs[0]?.href ?? `/t/${tenantSlug}/settings/organizations`);
 	const items: Array<{ visible: boolean; item: ShellNavigationItem }> = [
 		{
 			visible: anyOf(HOME_PERMISSIONS),
@@ -84,7 +101,7 @@ export function shellNavigationItems({
 			},
 		},
 		{
-			visible: anyOf(SETTINGS_PERMISSIONS),
+			visible: anyOf(SETTINGS_PERMISSIONS) || settingsTabs.length > 0,
 			item: { key: "settings", label: "設定", href: settingsHref },
 		},
 		{

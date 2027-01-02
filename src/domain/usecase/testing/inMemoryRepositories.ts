@@ -1,3 +1,11 @@
+import type { UserPasswordReset } from "../../entity/UserPasswordReset";
+import type { UserLoginChallenge } from "../../entity/UserLoginChallenge";
+import type { UserTwoFactorAuthentication } from "../../entity/UserTwoFactorAuthentication";
+import type { UserTwoFactorDisableAttempt } from "../../entity/UserTwoFactorDisableAttempt";
+import type { UserPasswordResetRepository } from "../adapter-interface/repository/UserPasswordResetRepository";
+import type { UserTwoFactorAuthenticationRepository } from "../adapter-interface/repository/UserTwoFactorAuthenticationRepository";
+import type { UserLoginChallengeRepository } from "../adapter-interface/repository/UserLoginChallengeRepository";
+import type { UserTwoFactorDisableAttemptRepository } from "../adapter-interface/repository/UserTwoFactorDisableAttemptRepository";
 import type { Invitation } from "../../entity/Invitation";
 import type { Organization } from "../../entity/Organization";
 import type { Role } from "../../entity/Role";
@@ -179,3 +187,116 @@ export class FixedClock {
 
 export const byToken = (token: string) => async (value: string) =>
 	`hash:${value}` === token ? token : `hash:${value}`;
+
+export class InMemoryUserPasswordResetRepository
+	implements UserPasswordResetRepository
+{
+	readonly rows = new Map<string, UserPasswordReset>();
+	async save(reset: UserPasswordReset) {
+		this.rows.set(reset.userId, reset);
+	}
+	async findByUserId(userId: string) {
+		return this.rows.get(userId) ?? null;
+	}
+	async markUsed(userId: string, usedAtIso: string) {
+		const row = this.rows.get(userId);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(userId, { ...row, usedAtIso });
+		return true;
+	}
+	async recordFailedAttempt(userId: string, maxFailedAttempts: number) {
+		const row = this.rows.get(userId);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(userId, { ...row, failedAttempts });
+		return failedAttempts;
+	}
+}
+
+export class InMemoryUserTwoFactorAuthenticationRepository
+	implements UserTwoFactorAuthenticationRepository
+{
+	readonly rows = new Map<string, UserTwoFactorAuthentication>();
+	constructor(rows: UserTwoFactorAuthentication[] = []) {
+		for (const row of rows) this.rows.set(row.userId, row);
+	}
+	async save(row: UserTwoFactorAuthentication) {
+		this.rows.set(row.userId, row);
+	}
+	async findByUserId(userId: string) {
+		return this.rows.get(userId) ?? null;
+	}
+	async replaceIfUnchanged(
+		expected: UserTwoFactorAuthentication,
+		next: UserTwoFactorAuthentication,
+	) {
+		const row = this.rows.get(expected.userId);
+		if (
+			!row ||
+			row.lastUsedTimeStep !== expected.lastUsedTimeStep ||
+			JSON.stringify(row.backupCodeHashes) !==
+				JSON.stringify(expected.backupCodeHashes)
+		)
+			return false;
+		this.rows.set(expected.userId, next);
+		return true;
+	}
+	async deleteByUserId(userId: string) {
+		this.rows.delete(userId);
+	}
+}
+
+export class InMemoryUserLoginChallengeRepository
+	implements UserLoginChallengeRepository
+{
+	readonly rows = new Map<string, UserLoginChallenge>();
+	async save(challenge: UserLoginChallenge) {
+		this.rows.set(challenge.tokenHash, challenge);
+	}
+	async findByTokenHash(tokenHash: string) {
+		return this.rows.get(tokenHash) ?? null;
+	}
+	async markUsed(tokenHash: string, usedAtIso: string) {
+		const row = this.rows.get(tokenHash);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(tokenHash, { ...row, usedAtIso });
+		return true;
+	}
+	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
+		const row = this.rows.get(tokenHash);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(tokenHash, { ...row, failedAttempts });
+		return failedAttempts;
+	}
+}
+
+export class InMemoryUserTwoFactorDisableAttemptRepository
+	implements UserTwoFactorDisableAttemptRepository
+{
+	private readonly attempts = new Map<string, UserTwoFactorDisableAttempt>();
+
+	async findByUserId(
+		userId: string,
+	): Promise<UserTwoFactorDisableAttempt | null> {
+		return this.attempts.get(userId) ?? null;
+	}
+
+	async save(attempt: UserTwoFactorDisableAttempt): Promise<void> {
+		this.attempts.set(attempt.userId, attempt);
+	}
+
+	async deleteByUserId(userId: string): Promise<void> {
+		this.attempts.delete(userId);
+	}
+}

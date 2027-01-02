@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuthConfigContext } from "../../../../components/ui/paidSignUpFlag";
 import RoleForm from "./RoleForm";
 
 afterEach(cleanup);
@@ -67,4 +68,27 @@ describe("RoleForm", () => {
 		expect(screen.getByLabelText("ロール名")).toBeDisabled();
 		expect(screen.queryByRole("button", { name: "登録" })).toBeNull();
 	});
+
+	it.each([
+		{ paidSignUpEnabled: true, paidPermissionShown: true },
+		{ paidSignUpEnabled: false, paidPermissionShown: false },
+	])(
+		"offers the paid-service permissions only when paid sign-up is on ($paidSignUpEnabled)",
+		({ paidSignUpEnabled, paidPermissionShown }) => {
+			render(
+				<AuthConfigContext.Provider
+					value={{ googleLogin: false, paidSignUpEnabled }}
+				>
+					<RoleForm {...common} initial={null} onSubmit={() => undefined} />
+				</AuthConfigContext.Provider>,
+			);
+			const shown = (label: string) => screen.queryByLabelText(label) !== null;
+			expect(shown("記録の確認")).toBe(true);
+			expect(shown("契約と支払いを管理する")).toBe(paidPermissionShown);
+			expect(shown("テナントのデータをエクスポートする")).toBe(
+				paidPermissionShown,
+			);
+			expect(shown("SSO を設定する")).toBe(paidPermissionShown);
+		},
+	);
 });

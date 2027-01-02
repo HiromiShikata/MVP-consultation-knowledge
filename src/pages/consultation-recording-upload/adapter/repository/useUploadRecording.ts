@@ -16,6 +16,7 @@ import {
 	consultationPath,
 	tenantSlugFromPath,
 } from "../../../consultation-recording/domain/recordingView";
+import { recordingFailureMessage } from "../../../consultation-recording/adapter/repository/recordingFailureMessage";
 import { checkUploadFile } from "../../domain/uploadFile";
 import {
 	formatFileSize,
@@ -30,13 +31,6 @@ import {
 
 const SEND_ATTEMPTS = 3;
 const TRANSCRIPTION_POLL_LIMIT = 200;
-
-const messageOf = (error: unknown) =>
-	error instanceof ApiError
-		? `送信できませんでした（${error.code ?? error.status}）`
-		: error instanceof Error
-			? error.message
-			: "処理できませんでした";
 
 export function useUploadRecording(consultationId: string): UploadViewModel {
 	const tenantSlug = tenantSlugFromPath(location.pathname);
@@ -73,7 +67,7 @@ export function useUploadRecording(consultationId: string): UploadViewModel {
 					setPhase("forbidden");
 				else if (error instanceof ApiError && error.status === 404)
 					setPhase("notFound");
-				else setErrorMessage(messageOf(error));
+				else setErrorMessage(recordingFailureMessage(error));
 			});
 		return () => {
 			active = false;
@@ -167,7 +161,7 @@ export function useUploadRecording(consultationId: string): UploadViewModel {
 			setPhase("done");
 			navigateInApp(consultationPath(tenantSlug, consultationId));
 		} catch (error) {
-			setErrorMessage(messageOf(error));
+			setErrorMessage(recordingFailureMessage(error));
 			setPhase("failed");
 		}
 	}, [consultationId, decoded, tenantSlug]);

@@ -1,3 +1,6 @@
+import type { TermsDocumentKind } from "../../../domain/entity/TermsDocument";
+import type { SignUpStep } from "../../sign-up/domain/SignUp";
+import { TERMS_DOCUMENT_KIND_BY_PATH } from "../../terms-document/domain/termsDocumentCatalog";
 import {
 	parseConsultationListQuery,
 	type ConsultationListQuery,
@@ -8,6 +11,11 @@ import {
 } from "../../reference-document-detail/domain/referenceDocumentDetail";
 
 export type TenantRoute =
+	| { screen: "settingsSso"; tenantSlug: string }
+	| { screen: "settingsBilling"; tenantSlug: string }
+	| { screen: "settingsDataExport"; tenantSlug: string }
+	| { screen: "settingsSecurity"; tenantSlug: string }
+	| { screen: "settingsUsage"; tenantSlug: string }
 	| { screen: "home"; tenantSlug: string }
 	| {
 			screen: "consultations";
@@ -73,7 +81,11 @@ export type TenantRoute =
 	  };
 
 export type AppRoute =
+	| { screen: "pricing" }
+	| { screen: "signUp"; step: SignUpStep }
+	| { screen: "termsDocument"; kind: TermsDocumentKind }
 	| { screen: "login" }
+	| { screen: "passwordReset" }
 	| { screen: "invitationAccept"; token: string }
 	| { screen: "account" }
 	| { screen: "adminTenants" }
@@ -194,6 +206,16 @@ function parseTenantRoute(
 			return { screen: "settingsRoleDetail", tenantSlug, roleId: third };
 		return null;
 	}
+	if (second === "sso" && segments.length === 2)
+		return { screen: "settingsSso", tenantSlug };
+	if (second === "billing" && segments.length === 2)
+		return { screen: "settingsBilling", tenantSlug };
+	if (second === "data-export" && segments.length === 2)
+		return { screen: "settingsDataExport", tenantSlug };
+	if (second === "security" && segments.length === 2)
+		return { screen: "settingsSecurity", tenantSlug };
+	if (second === "usage" && segments.length === 2)
+		return { screen: "settingsUsage", tenantSlug };
 	if (second === "audit-log" && segments.length === 2)
 		return {
 			screen: "settingsAuditLog",
@@ -217,10 +239,76 @@ export function parseAppRoute(pathname: string, search: string): AppRoute {
 	const adminDetail = pathname.match(/^\/admin\/tenants\/([^/]+)$/);
 	if (adminDetail)
 		return { screen: "adminTenantDetail", slug: decode(adminDetail[1]) };
+	if (pathname === "/password-reset") return { screen: "passwordReset" };
+	if (pathname === "/pricing") return { screen: "pricing" };
+	if (pathname === "/sign-up") return { screen: "signUp", step: "account" };
+	if (pathname === "/sign-up/verify-email")
+		return { screen: "signUp", step: "emailVerification" };
+	if (pathname === "/sign-up/confirm")
+		return { screen: "signUp", step: "confirmation" };
+	if (pathname in TERMS_DOCUMENT_KIND_BY_PATH)
+		return {
+			screen: "termsDocument",
+			kind: TERMS_DOCUMENT_KIND_BY_PATH[
+				pathname as keyof typeof TERMS_DOCUMENT_KIND_BY_PATH
+			],
+		};
 	const tenant = pathname.match(TENANT_PATH);
 	if (tenant) {
 		const route = parseTenantRoute(decode(tenant[1]), tenant[2] ?? "", query);
 		if (route) return route;
 	}
 	return { screen: "notFound" };
+}
+
+export type FeatureFlags = {
+	paidSignUpEnabled: boolean;
+	passwordResetEnabled: boolean;
+};
+
+export type RouteGate = "show" | "loading" | "notFound";
+
+export function isPaidOnlyRoute(route: AppRoute): boolean {
+	switch (route.screen) {
+		case "signUp":
+		case "pricing":
+		case "termsDocument":
+		case "settingsSso":
+		case "settingsBilling":
+		case "settingsDataExport":
+		case "settingsUsage":
+			return true;
+		default:
+			return false;
+	}
+}
+
+export function isSecurityOrPaidRoute(route: AppRoute): boolean {
+	return route.screen === "settingsSecurity";
+}
+
+export function isContractExemptRoute(route: AppRoute): boolean {
+	return (
+		route.screen === "account" ||
+		route.screen === "settingsBilling" ||
+		route.screen === "settingsDataExport"
+	);
+}
+
+export function routeGateOf(
+	route: AppRoute,
+	flags: FeatureFlags | null,
+): RouteGate {
+	if (route.screen === "passwordReset") {
+		if (flags === null) return "loading";
+		return flags.passwordResetEnabled ? "show" : "notFound";
+	}
+	const paid = isPaidOnlyRoute(route);
+	const passwordOrPaid = isSecurityOrPaidRoute(route);
+	if (!paid && !passwordOrPaid) return "show";
+	if (flags === null) return "loading";
+	if (paid) return flags.paidSignUpEnabled ? "show" : "notFound";
+	return flags.paidSignUpEnabled || flags.passwordResetEnabled
+		? "show"
+		: "notFound";
 }

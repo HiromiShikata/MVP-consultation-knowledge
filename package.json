@@ -7,6 +7,7 @@
 		"start:local": "vite build && wrangler dev --local --test-scheduled --port ${PORT:-8787}",
 		"purge:local": "wrangler dev --local --test-scheduled --port ${PORT:-8787} --log-level warn & sleep 15 && curl -fsS \"http://localhost:${PORT:-8787}/__scheduled?cron=*+*+*+*+*\"; echo; kill $!",
 		"sample:local": "node scripts/local-walkthrough.mjs",
+		"e2e:local": "playwright test -c e2e/playwright.config.ts",
 		"dev": "vite",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
@@ -43,14 +44,18 @@
 		"@radix-ui/react-slot": "^1.5.6",
 		"@radix-ui/react-tabs": "^1.2.8",
 		"@radix-ui/react-tooltip": "^1.5.3",
+		"@types/qrcode": "^1.5.6",
+		"@xmldom/xmldom": "^0.9.12",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"lucide-react": "^1.97.0",
 		"pdfjs-dist": "^6.5.438",
+		"qrcode": "^1.5.4",
 		"react-markdown": "10.1.0",
 		"remark-gfm": "4.0.1",
 		"tailwind-merge": "^3.7.3",
-		"tailwindcss": "^4.3.5"
+		"tailwindcss": "^4.3.5",
+		"xml-crypto": "^6.4.0"
 	},
 	"description": "Record face-to-face consultations and answer questions with evidence from reviewed records.",
 	"overrides": {

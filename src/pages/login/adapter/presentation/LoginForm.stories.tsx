@@ -14,3 +14,15 @@ export const Default: StoryObj<typeof LoginForm> = {};
 export const WithError: StoryObj<typeof LoginForm> = {
 	args: { errorMessage: "メールアドレスかパスワードが正しくありません" },
 };
+
+export const WithPasswordReset: StoryObj<typeof LoginForm> = {
+	args: { passwordResetEnabled: true },
+};
+
+export const WithPaidSignUp: StoryObj<typeof LoginForm> = {
+	args: {
+		passwordResetEnabled: true,
+		paidSignUpEnabled: true,
+		onSsoStart: () => undefined,
+	},
+};

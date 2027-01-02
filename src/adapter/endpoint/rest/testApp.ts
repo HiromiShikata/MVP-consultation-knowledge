@@ -18,6 +18,7 @@ import { InMemoryReferenceDocumentRepository } from "../../../domain/usecase/ref
 import { FixtureConsultationAi } from "../../ai/FixtureConsultationAi";
 import { createKnowledgeApp } from "./createKnowledgeApp";
 import type { AppDeps } from "./createKnowledgeApp";
+import type { KnowledgeExtraDeps } from "./featureDeps";
 
 export const password = "example-password";
 
@@ -110,7 +111,10 @@ export type TestAppOverrides = {
 	auditLogs?: AppDeps["auditLogs"];
 };
 
-export function makeApp(overrides: TestAppOverrides = {}) {
+export function makeApp(
+	overrides: TestAppOverrides = {},
+	extra?: KnowledgeExtraDeps,
+) {
 	const dependencies = {
 		users: new InMemoryUserRepository(
 			overrides.users ?? [ownerUser, staffUser],
@@ -142,5 +146,5 @@ export function makeApp(overrides: TestAppOverrides = {}) {
 		verifyPassword: async (value: string, hashed: string) =>
 			hashed === `password:${value}`,
 	} as unknown as AppDeps;
-	return createKnowledgeApp(dependencies);
+	return createKnowledgeApp(dependencies, extra);
 }

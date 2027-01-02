@@ -27,6 +27,23 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 	organizationUpdate: "組織を更新",
 	invitationCreate: "招待を作成",
 	tenantStatusUpdate: "テナントの状態を更新",
+	signUp: "申込みを受け付け",
+	termsAgree: "規約に同意",
+	contractSubscribe: "契約を開始",
+	contractCancelRequest: "解約を申告",
+	contractCancelResume: "解約の申告を取り消し",
+	contractEnd: "契約を終了",
+	paymentSucceeded: "支払いが成功",
+	paymentFailed: "支払いが失敗",
+	dataExportRequest: "データを書き出し",
+	dataExportDownload: "書き出したファイルをダウンロード",
+	identityProviderUpdate: "SSO の設定を更新",
+	twoFactorEnable: "二要素認証を設定",
+	twoFactorDisable: "二要素認証を解除",
+	passwordReset: "パスワードを再設定",
+	backupCodeUse: "予備のコードでサインイン",
+	tenantDataPurge: "契約終了後のデータを削除",
+	signIn: "サインイン",
 };
 
 const AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
@@ -36,6 +53,11 @@ const AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
 	invitation: "招待",
 	tenant: "テナント",
 	session: "セッション",
+	contract: "契約",
+	payment: "支払い",
+	export: "書き出し",
+	identityProvider: "SSO",
+	twoFactor: "二要素認証",
 };
 
 export function auditTargetTypeLabel(targetType: string): string {

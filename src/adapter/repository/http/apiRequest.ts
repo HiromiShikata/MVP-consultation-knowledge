@@ -1,3 +1,5 @@
+import { notifyContractNotActive } from "./contractNotActive";
+
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
@@ -29,7 +31,11 @@ export async function apiRequest<T>(
 	});
 	if (response.status === 204) return undefined as T;
 	const body: unknown = await response.json().catch(() => null);
-	if (!response.ok)
-		throw new ApiError(response.status, errorCodeOf(body), body);
+	if (!response.ok) {
+		const code = errorCodeOf(body);
+		if (response.status === 403 && code === "contractNotActive")
+			notifyContractNotActive();
+		throw new ApiError(response.status, code, body);
+	}
 	return body as T;
 }

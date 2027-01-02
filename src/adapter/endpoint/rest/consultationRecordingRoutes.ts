@@ -31,13 +31,36 @@ import type {
 	ConsultationRecordingCaller,
 	ConsultationRecordingPorts,
 } from "../../../domain/usecase/consultationRecordingPorts";
+import {
+	addTenantRecordingSecondsOnce,
+	checkTenantAudioChunkAdmission,
+	checkTenantRecordingAdmission,
+	type TenantMonthlyUsageCheck,
+	type TenantMonthlyUsageGate,
+} from "../../../domain/usecase/tenantMonthlyUsageLimit";
 import { createAuth, errorResponse, readJson } from "./auth";
 import { byteRangeOf } from "./byteRange";
 import type { KnowledgeDeps } from "./restTypes";
 
 export type ConsultationRecordingDeps = KnowledgeDeps & {
 	consultationRepositories: ConsultationRecordingPorts;
+	tenantUsage?: TenantMonthlyUsageGate;
 };
+
+const monthlyLimitResponse = (
+	context: Context,
+	check: Extract<TenantMonthlyUsageCheck, { status: "limitReached" }>,
+) =>
+	context.json(
+		{
+			error: {
+				code: "monthlyUsageLimitReached",
+				limitKind: check.limitKind,
+				resetAtIso: check.resetAtIso,
+			},
+		},
+		403,
+	);
 
 type Current = NonNullable<
 	Awaited<ReturnType<ReturnType<typeof createAuth>["authenticate"]>>
@@ -182,6 +205,21 @@ export function createConsultationRecordingRoutes(
 				return errorResponse(context, "invalidRequest", 400);
 			if (source === "live" && !isIsoTime(body.startedAt))
 				return errorResponse(context, "invalidRequest", 400);
+			const consultationId = paramOf(context, "consultationId");
+			if (deps.tenantUsage) {
+				const existing = await ports.recordings.findById(
+					consultationId,
+					recordingId,
+				);
+				const check = existing
+					? null
+					: await checkTenantRecordingAdmission(deps.tenantUsage, {
+							tenantId: guarded.current.tenant.id,
+							nowIso: deps.clock.nowIso(),
+						});
+				if (check?.counted && check.status === "limitReached")
+					return monthlyLimitResponse(context, check);
+			}
 			const result: RecordingStartResult = await startConsultationRecording(
 				ports,
 				deps.clock,
@@ -215,6 +253,17 @@ export function createConsultationRecordingRoutes(
 				declaredSha256 === undefined
 			)
 				return errorResponse(context, "invalidRequest", 400);
+			if (deps.tenantUsage) {
+				const hasAudio =
+					(await ports.chunks.listByRecording(recordingId)).length > 0;
+				const check = await checkTenantAudioChunkAdmission(deps.tenantUsage, {
+					tenantId: guarded.current.tenant.id,
+					nowIso: deps.clock.nowIso(),
+					recordingHasAudio: hasAudio,
+				});
+				if (check.counted && check.status === "limitReached")
+					return monthlyLimitResponse(context, check);
+			}
 			const bytes = new Uint8Array(await context.req.arrayBuffer());
 			const result: AudioChunkSaveResult = await saveConsultationAudioChunk(
 				ports,
@@ -313,7 +362,14 @@ export function createConsultationRecordingRoutes(
 					endedAtIso: isIsoTime(body.endedAt) ? body.endedAt : null,
 				},
 			);
-			if (result.status === "transcribing")
+			if (result.status === "transcribing") {
+				if (deps.tenantUsage)
+					await addTenantRecordingSecondsOnce(deps.tenantUsage, {
+						tenantId: guarded.current.tenant.id,
+						nowIso: deps.clock.nowIso(),
+						recordingId,
+						recordingSeconds: Math.ceil(result.durationMs / 1000),
+					});
 				return context.json(
 					{
 						status: result.status,
@@ -322,6 +378,7 @@ export function createConsultationRecordingRoutes(
 					},
 					200,
 				);
+			}
 			if (result.status === "sequenceGap")
 				return context.json(
 					{

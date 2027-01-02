@@ -31,4 +31,13 @@ describe("LoginForm", () => {
 		);
 		expect(screen.getByRole("alert").textContent).toBe("停止中です");
 	});
+
+	it("renders no optional link or SSO form by default", () => {
+		render(
+			<LoginForm onSubmit={() => undefined} errorMessage={null} busy={false} />,
+		);
+		expect(screen.queryByText("パスワードを忘れた方")).toBeNull();
+		expect(screen.queryByText("新しく申し込む")).toBeNull();
+		expect(screen.queryByRole("form", { name: "SSO でログイン" })).toBeNull();
+	});
 });

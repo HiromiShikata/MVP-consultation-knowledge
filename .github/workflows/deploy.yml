@@ -1,0 +1,74 @@
+name: Deploy
+# Manual only: a merge to main never deploys to production.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Write the production configuration and stop when a value is missing
+        run: node scripts/prepare-production-deploy.mjs wrangler.toml
+        env:
+          CLOUDFLARE_WORKER_NAME: "${{ vars.CLOUDFLARE_WORKER_NAME }}"
+          APP_DOMAIN: "${{ vars.APP_DOMAIN }}"
+          CLOUDFLARE_D1_DATABASE_NAME: "${{ vars.CLOUDFLARE_D1_DATABASE_NAME }}"
+          CLOUDFLARE_D1_DATABASE_ID: "${{ vars.CLOUDFLARE_D1_DATABASE_ID }}"
+          CLOUDFLARE_R2_BUCKET_NAME: "${{ vars.CLOUDFLARE_R2_BUCKET_NAME }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
+          APP_BASE_URL: "${{ vars.APP_BASE_URL }}"
+          SES_REGION: "${{ vars.SES_REGION }}"
+          MAIL_FROM_ADDRESS: "${{ vars.MAIL_FROM_ADDRESS }}"
+          PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "${{ vars.PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN }}"
+          PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "${{ vars.PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN }}"
+          PAID_PLAN_MONTHLY_RECORDING_MINUTES: "${{ vars.PAID_PLAN_MONTHLY_RECORDING_MINUTES }}"
+          PAID_PLAN_MONTHLY_QUESTION_COUNT: "${{ vars.PAID_PLAN_MONTHLY_QUESTION_COUNT }}"
+          PAID_PLAN_STRIPE_PRICE_ID: "${{ vars.PAID_PLAN_STRIPE_PRICE_ID }}"
+          PAID_PLAN_STRIPE_TAX_RATE_ID: "${{ vars.PAID_PLAN_STRIPE_TAX_RATE_ID }}"
+          PAID_SIGN_UP_ENABLED: "${{ vars.PAID_SIGN_UP_ENABLED }}"
+          AI_DAILY_NEURON_LIMIT: "${{ vars.AI_DAILY_NEURON_LIMIT }}"
+          CLOUDFLARE_VECTORIZE_INDEX_NAME: "${{ vars.CLOUDFLARE_VECTORIZE_INDEX_NAME }}"
+      - name: Check the secrets registered on the production Worker
+        run: node scripts/check-production-environment.mjs wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
+      - run: npx vite build
+      - name: Record the D1 rollback point
+        run: node scripts/record-production-rollback-point.mjs "$CLOUDFLARE_D1_DATABASE_NAME"
+        env:
+          CLOUDFLARE_D1_DATABASE_NAME: "${{ vars.CLOUDFLARE_D1_DATABASE_NAME }}"
+          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
+      - name: Apply the D1 migrations
+        run: npx wrangler d1 migrations apply "$CLOUDFLARE_D1_DATABASE_NAME" --remote --env production
+        env:
+          CLOUDFLARE_D1_DATABASE_NAME: "${{ vars.CLOUDFLARE_D1_DATABASE_NAME }}"
+          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
+      - name: Deploy the Worker
+        run: npx wrangler deploy --env production > "$RUNNER_TEMP/deploy.log" 2>&1 && grep -E "Current Version ID|Uploaded|Deployed" "$RUNNER_TEMP/deploy.log"
+        env:
+          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
+      - name: Confirm the public URL answers
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" "$APP_BASE_URL/")
+          test "$status" = "200"
+          api=$(curl -s -o /dev/null -w "%{http_code}" "$APP_BASE_URL/api/me")
+          test "$api" = "401"
+          echo "root=$status api_me_unauthenticated=$api"
+        env:
+          APP_BASE_URL: "${{ vars.APP_BASE_URL }}"

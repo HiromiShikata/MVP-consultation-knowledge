@@ -1,5 +1,6 @@
 import type {
 	D1Database,
+	ExecutionContext,
 	Fetcher,
 	R2Bucket,
 	ScheduledController,
@@ -30,6 +31,12 @@ import { hashPassword, verifyPassword } from "./src/domain/entity/UserPassword";
 import { ConsultationPurge } from "./src/domain/usecase/consultationPurge";
 import { D1ConsultationRepository } from "./src/adapter/repository/consultationRepository";
 import { createD1QuestionRepositories } from "./src/adapter/repository/d1/D1QuestionRepository";
+import { D1EvidenceVectorSync } from "./src/adapter/repository/d1/D1EvidenceVectorSync";
+import {
+	CloudflareEvidenceVectorIndex,
+	type VectorizeIndexLike,
+} from "./src/adapter/vectorize/CloudflareEvidenceVectorIndex";
+import type { EvidenceVectorIndex } from "./src/domain/usecase/evidenceVectorIndex";
 import {
 	createConsultationAi,
 	parseConsultationAiMode,
@@ -39,6 +46,15 @@ import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
 import { hashToken } from "./src/domain/usecase/tokenHash";
+import { D1UserEmailVerificationRepository } from "./src/adapter/repository/d1/D1UserEmailVerificationRepository";
+import {
+	createKnowledgeExtraDeps,
+	dailyNeuronLimitOf,
+	notifyNeuronLimitRefusal,
+	type KnowledgeWorkerEnvironment,
+} from "./src/adapter/endpoint/worker/createKnowledgeExtraDeps";
+import { runScheduledWork } from "./src/adapter/endpoint/worker/runScheduledWork";
+import { drainTenantDataExports } from "./src/adapter/endpoint/worker/drainTenantDataExports";
 
 type Bindings = {
 	DB: D1Database;
@@ -47,11 +63,26 @@ type Bindings = {
 	AI?: { run: WorkersAiRun };
 	AI_MODE?: string;
 	NODE_ENV?: string;
+	/** Absent where no Vectorize index is configured; the keyword search then reads D1 directly. */
+	EVIDENCE_VECTORS?: VectorizeIndexLike;
 };
+
+/** The cron that only drains the evidence vector outbox; every other cron runs the daily work. */
+const EVIDENCE_VECTOR_DRAIN_CRON = "*/5 * * * *";
+
+type WorkerEnvironment = Bindings & KnowledgeWorkerEnvironment;
 
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
-function createDeps(env: Bindings): AppDeps {
+function evidenceIndexOf(
+	env: WorkerEnvironment,
+): EvidenceVectorIndex | undefined {
+	return env.EVIDENCE_VECTORS === undefined
+		? undefined
+		: new CloudflareEvidenceVectorIndex(env.EVIDENCE_VECTORS);
+}
+
+function createDeps(env: WorkerEnvironment): AppDeps {
 	const consultation = new D1ConsultationRepository(env.DB);
 	const recording = new D1ConsultationRecordingRepository(env.DB);
 	const objects = new R2ConsultationObjectStore(env.OBJECTS);
@@ -82,8 +113,17 @@ function createDeps(env: Bindings): AppDeps {
 			mode === "workersAi" && env.AI
 				? {
 						run: env.AI.run.bind(env.AI),
-						reserveNeurons: (neurons) =>
-							reserveNeuronBudget(env.DB, neurons, new Date().toISOString()),
+						reserveNeurons: async (neurons) => {
+							const now = new Date();
+							const reserved = await reserveNeuronBudget(
+								env.DB,
+								neurons,
+								now.toISOString(),
+								dailyNeuronLimitOf(env),
+							);
+							if (!reserved) await notifyNeuronLimitRefusal(env, now);
+							return reserved;
+						},
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,
@@ -121,7 +161,10 @@ function createDeps(env: Bindings): AppDeps {
 		referenceDocuments: new D1ReferenceDocumentRepository(env.DB),
 		ai,
 		newId: () => crypto.randomUUID(),
-		questionRepositories: createD1QuestionRepositories(env.DB),
+		questionRepositories: createD1QuestionRepositories(
+			env.DB,
+			evidenceIndexOf(env),
+		),
 		consultationRepositories,
 		indexConsultationPassages: async (
 			target,
@@ -150,36 +193,67 @@ function createDeps(env: Bindings): AppDeps {
 }
 
 const handler = {
-	async fetch(request: Request, env: Bindings) {
-		if (new URL(request.url).pathname.startsWith("/api/"))
-			return createKnowledgeApp(createDeps(env)).fetch(request);
+	async fetch(request: Request, env: WorkerEnvironment, ctx: ExecutionContext) {
+		if (new URL(request.url).pathname.startsWith("/api/")) {
+			const extra = await createKnowledgeExtraDeps(env, new Date());
+			return createKnowledgeApp(createDeps(env), extra).fetch(
+				request,
+				env,
+				ctx,
+			);
+		}
 		const assetUrl = new URL(request.url);
 		assetUrl.pathname = "/";
 		return env.ASSETS.fetch(
 			new Request(assetUrl, request) as unknown as AssetRequest,
 		);
 	},
-	async scheduled(_controller: ScheduledController, env: Bindings) {
-		const deps = createDeps(env);
-		const tenants = await deps.tenants.list();
-		const result = await ConsultationPurge(
-			{
-				consultations: deps.consultation.consultations,
-				recordings: deps.consultation.recordings,
-			},
-			{
-				tenantIds: tenants.map((tenant) => tenant.id),
-				nowIso: new Date().toISOString(),
-				objects: new R2ConsultationObjectStore(env.OBJECTS),
-			},
-		);
-		if (result.failures.length > 0) {
-			for (const failure of result.failures)
-				console.error("consultationPurgeFailed", failure);
-			throw new Error(
-				`consultationPurgeFailed: ${result.failures.length} consultation(s)`,
-			);
+	async scheduled(controller: ScheduledController, env: WorkerEnvironment) {
+		if (controller.cron === EVIDENCE_VECTOR_DRAIN_CRON) {
+			const index = evidenceIndexOf(env);
+			if (index !== undefined)
+				await new D1EvidenceVectorSync(env.DB, index).runUntilCaughtUp(
+					5,
+					new Date().toISOString(),
+				);
+			try {
+				await drainTenantDataExports(
+					await createKnowledgeExtraDeps(env, new Date()),
+				);
+			} catch (error) {
+				console.error("tenantDataExportDrainFailed", error);
+			}
+			return;
 		}
+		const deps = createDeps(env);
+		const extra = await createKnowledgeExtraDeps(env, new Date());
+		await runScheduledWork({
+			nowIso: new Date().toISOString(),
+			extra,
+			verifications: new D1UserEmailVerificationRepository(env.DB),
+			evidenceVectors: evidenceIndexOf(env),
+			runConsultationPurge: async () => {
+				const tenants = await deps.tenants.list();
+				const result = await ConsultationPurge(
+					{
+						consultations: deps.consultation.consultations,
+						recordings: deps.consultation.recordings,
+					},
+					{
+						tenantIds: tenants.map((tenant) => tenant.id),
+						nowIso: new Date().toISOString(),
+						objects: new R2ConsultationObjectStore(env.OBJECTS),
+					},
+				);
+				if (result.failures.length > 0) {
+					for (const failure of result.failures)
+						console.error("consultationPurgeFailed", failure);
+					throw new Error(
+						`consultationPurgeFailed: ${result.failures.length} consultation(s)`,
+					);
+				}
+			},
+		});
 	},
 };
 

@@ -4,6 +4,8 @@ import type {
 	ConsultationPassageSource,
 } from "./questionPorts";
 import { questionAsk } from "./questionAsk";
+import type { TenantMonthlyUsage } from "../entity/TenantMonthlyUsage";
+import type { TenantMonthlyUsageGate } from "./tenantMonthlyUsageLimit";
 import {
 	ASKER_ID,
 	callerOf,
@@ -356,5 +358,37 @@ describe("questionAsk", () => {
 		expect(state.questions.size).toBe(0);
 		expect(state.answers.size).toBe(0);
 		expect(state.usage).toEqual([]);
+	});
+
+	it("refunds the question count it added once when saving the question fails", async () => {
+		const { ai } = stubConsultationAi();
+		const { ports } = inMemoryQuestionPorts({ ai });
+		let countedQuestions = 0;
+		const tenantUsage: TenantMonthlyUsageGate = {
+			monthlyUsages: {
+				findByTenantAndMonth: async () => null,
+				addWithinLimit: async (increment) => {
+					countedQuestions += increment.questionCountDelta;
+					return { outcome: "added", usage: {} as TenantMonthlyUsage };
+				},
+				subtractWithFloor: async (subtraction) => {
+					countedQuestions = Math.max(
+						0,
+						countedQuestions - subtraction.questionCountDelta,
+					);
+				},
+				addRecordingSecondsOnce: async () => {},
+			},
+			hasContract: async () => true,
+			limit: { recordingSeconds: 1_000, questionCount: 10 },
+		};
+		ports.tenantUsage = tenantUsage;
+		ports.questions.insertWithAnswer = async () => {
+			throw new Error("save failed");
+		};
+		await expect(questionAsk(ports, callerOf(), askInput)).rejects.toThrow(
+			"save failed",
+		);
+		expect(countedQuestions).toBe(0);
 	});
 });
