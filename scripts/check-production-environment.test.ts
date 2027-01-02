@@ -43,6 +43,7 @@ PAID_PLAN_STRIPE_PRICE_ID = "price_1"
 PAID_PLAN_STRIPE_TAX_RATE_ID = "txr_1"
 PAID_SIGN_UP_ENABLED = "true"
 AI_DAILY_NEURON_LIMIT = "9000"
+CLOUDFLARE_VECTORIZE_INDEX_NAME = "knowledge-evidence"
 `;
 
 const paidSecrets = [
@@ -87,7 +88,10 @@ describe("production section readers", () => {
 
 describe("productionEnvironmentFindings", () => {
 	const deployVariables = productionVariablesOf(productionToml);
-	const bindingNames = productionBindingNamesOf(productionToml);
+	const bindingNames = [
+		...productionBindingNamesOf(productionToml),
+		"EVIDENCE_VECTORS",
+	];
 	const customDomain = productionCustomDomainOf(productionToml);
 
 	it("passes when every value and secret is present", () => {

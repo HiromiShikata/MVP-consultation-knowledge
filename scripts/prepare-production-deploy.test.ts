@@ -40,6 +40,7 @@ const completeEnvironment = {
 	PAID_PLAN_STRIPE_PRICE_ID: "price_1",
 	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_1",
 	PAID_SIGN_UP_ENABLED: "true",
+	CLOUDFLARE_VECTORIZE_INDEX_NAME: "knowledge-evidence",
 };
 
 let directory: string;

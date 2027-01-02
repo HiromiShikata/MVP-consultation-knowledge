@@ -162,6 +162,7 @@ export const TENANT_GLOBAL_TABLES = [
 	"operator_error_daily_counts",
 	"evidence_vector_backfill",
 	"ai_neuron_limit_notices",
+	"attempt_limit_windows",
 ] as const;
 
 /** Stored R2 object keys per table. Every key of a purged tenant is deleted from R2. */

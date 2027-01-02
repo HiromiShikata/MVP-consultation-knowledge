@@ -41,3 +41,23 @@ The WAV files are not in this repository; register them by uploading them in the
 - `npm test`: Vitest suite
 - `npm run storybook`: Storybook on port 6006
 - `npm run build-storybook`: static Storybook build
+
+## Production deployment
+
+The `Deploy` workflow (`.github/workflows/deploy.yml`) runs only on manual dispatch, in the GitHub environment `production`. `scripts/prepare-production-deploy.mjs` writes `[env.production]` placeholders and `[env.production.vars]` into `wrangler.toml` during the run, and stops when a value is missing. `scripts/check-production-environment.mjs` then checks the secrets registered on the Worker before the build and deploy.
+
+GitHub `production` environment variables, all passed by `deploy.yml`:
+
+- Always: `CLOUDFLARE_WORKER_NAME`, `APP_DOMAIN`, `CLOUDFLARE_D1_DATABASE_NAME`, `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_R2_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, `APP_BASE_URL`, `SES_REGION`, `MAIL_FROM_ADDRESS`, `PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN`, `PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN`, `PAID_PLAN_MONTHLY_RECORDING_MINUTES`, `PAID_PLAN_MONTHLY_QUESTION_COUNT`, `PAID_PLAN_STRIPE_PRICE_ID`, `PAID_PLAN_STRIPE_TAX_RATE_ID`
+- Optional switch: `PAID_SIGN_UP_ENABLED` (`true`, `1`, `invited`, `false`, `0`, or empty for off)
+- Required only when `PAID_SIGN_UP_ENABLED` is `true`, `1` or `invited`: `AI_DAILY_NEURON_LIMIT` (positive whole number) and `CLOUDFLARE_VECTORIZE_INDEX_NAME`
+
+GitHub `production` environment secret: `CLOUDFLARE_API_TOKEN`.
+
+Worker secrets, registered with `npx wrangler secret put <NAME> --env production`, required when `PAID_SIGN_UP_ENABLED` is `true`, `1` or `invited`: `SECRET_ENCRYPTION_KEY`, `CODE_HASH_KEY`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`, `OPERATOR_EMAIL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. With `PAID_SIGN_UP_ENABLED` set to `invited`, also `PAID_SIGN_UP_INVITED_EMAILS`.
+
+The evidence index (binding `EVIDENCE_VECTORS`) is needed when paid sign-up is on. Create it once, with the same dimension as the embedding model (768) and cosine distance, and set its name as `CLOUDFLARE_VECTORIZE_INDEX_NAME`:
+
+```sh
+npx wrangler vectorize create <index-name> --dimensions=768 --metric=cosine
+```
