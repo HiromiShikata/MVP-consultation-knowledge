@@ -17,7 +17,8 @@ describe("splitReferenceDocumentText long input", () => {
 		expect(passages.join("")).toBe(input);
 		expect(
 			passages.every(
-				(passage) => Array.from(passage).length <= REFERENCE_PASSAGE_MAX_CHARACTERS,
+				(passage) =>
+					Array.from(passage).length <= REFERENCE_PASSAGE_MAX_CHARACTERS,
 			),
 		).toBe(true);
 	});

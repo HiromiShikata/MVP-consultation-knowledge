@@ -2,21 +2,27 @@ export const REFERENCE_PASSAGE_MAX_CHARACTERS = 800;
 
 const SENTENCE_END = "。";
 
-const cutAtSentenceEnd = (characters: string[]): number => {
-	const window = characters.slice(0, REFERENCE_PASSAGE_MAX_CHARACTERS);
-	const lastSentenceEnd = window.lastIndexOf(SENTENCE_END);
-	return lastSentenceEnd === -1 ? window.length : lastSentenceEnd + 1;
+const cutAtSentenceEnd = (characters: string[], start: number): number => {
+	const end = Math.min(
+		start + REFERENCE_PASSAGE_MAX_CHARACTERS,
+		characters.length,
+	);
+	for (let index = end - 1; index >= start; index--) {
+		if (characters[index] === SENTENCE_END) return index + 1 - start;
+	}
+	return end - start;
 };
 
 const splitLongParagraph = (paragraph: string): string[] => {
+	const characters = Array.from(paragraph);
 	const passages: string[] = [];
-	let rest = Array.from(paragraph);
-	while (rest.length > REFERENCE_PASSAGE_MAX_CHARACTERS) {
-		const cut = cutAtSentenceEnd(rest);
-		passages.push(rest.slice(0, cut).join(""));
-		rest = rest.slice(cut);
+	let start = 0;
+	while (characters.length - start > REFERENCE_PASSAGE_MAX_CHARACTERS) {
+		const length = cutAtSentenceEnd(characters, start);
+		passages.push(characters.slice(start, start + length).join(""));
+		start += length;
 	}
-	passages.push(rest.join(""));
+	passages.push(characters.slice(start).join(""));
 	return passages;
 };
 
