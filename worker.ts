@@ -68,7 +68,7 @@ type Bindings = {
 };
 
 /** The cron that only drains the evidence vector outbox; every other cron runs the daily work. */
-export const EVIDENCE_VECTOR_DRAIN_CRON = "*/5 * * * *";
+const EVIDENCE_VECTOR_DRAIN_CRON = "*/5 * * * *";
 
 type WorkerEnvironment = Bindings & KnowledgeWorkerEnvironment;
 
