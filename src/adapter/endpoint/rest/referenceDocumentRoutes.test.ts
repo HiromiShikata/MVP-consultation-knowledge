@@ -148,7 +148,10 @@ type MultiUserApp = ReturnType<typeof makeMultiUserApp>;
 async function cookieOf(app: MultiUserApp, email: string): Promise<string> {
 	const response = await app.request("/api/login", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": "203.0.113.10",
+		},
 		body: JSON.stringify({ email, password }),
 	});
 	const setCookie = response.headers.get("set-cookie") ?? "";
