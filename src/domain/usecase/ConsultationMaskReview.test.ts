@@ -134,6 +134,88 @@ describe("decideConsultationMask", () => {
 	});
 });
 
+describe("decideConsultationMask under a concurrent decision", () => {
+	class ListingBeforeHook extends InMemoryMasks {
+		hook: (() => Promise<void>) | null = null;
+		async listByConsultation(consultationId: string) {
+			const snapshot = await super.listByConsultation(consultationId);
+			const hook = this.hook;
+			this.hook = null;
+			if (hook !== null) await hook();
+			return snapshot;
+		}
+	}
+
+	it("keeps the masked text that reflects every decision when another decision lands during a refresh", async () => {
+		const text = "北川さんと小林さん";
+		const passages = new InMemoryPassages([
+			passageOf({ id: "passage-1", text, maskedText: text }),
+		]);
+		const masks = new ListingBeforeHook([
+			maskOf({ id: "m1", decision: "proposed", startChar: 0, endChar: 2 }),
+			maskOf({ id: "m2", decision: "proposed", startChar: 5, endChar: 7 }),
+		]);
+		const deps: MaskReviewDeps = {
+			repositories: { masks, passages },
+			newId: () => "unused",
+		};
+		const consultation = consultationOf();
+		masks.hook = async () => {
+			await decideConsultationMask(deps, {
+				consultation,
+				maskId: "m2",
+				decision: "accepted",
+			});
+		};
+		const result = await decideConsultationMask(deps, {
+			consultation,
+			maskId: "m1",
+			decision: "accepted",
+		});
+		expect(result).toEqual({
+			ok: true,
+			value: {
+				id: "m1",
+				decision: "accepted",
+				maskedText: "■■さんと■■さん",
+			},
+		});
+		expect(passages.rows.get("passage-1")?.maskedText).toBe(
+			"■■さんと■■さん",
+		);
+	});
+
+	it("returns stateConflict when the masked text keeps changing under the refresh", async () => {
+		const text = "北川さんと小林さん";
+		class NeverSwapping extends InMemoryPassages {
+			async compareAndSetMaskedText() {
+				return false;
+			}
+		}
+		const passages = new NeverSwapping([
+			passageOf({ id: "passage-1", text, maskedText: text }),
+		]);
+		const deps: MaskReviewDeps = {
+			repositories: {
+				masks: new InMemoryMasks([
+					maskOf({ id: "m1", decision: "proposed", startChar: 0, endChar: 2 }),
+				]),
+				passages,
+			},
+			newId: () => "unused",
+		};
+		const result = await decideConsultationMask(deps, {
+			consultation: consultationOf(),
+			maskId: "m1",
+			decision: "accepted",
+		});
+		expect(result).toEqual({
+			ok: false,
+			failure: { status: "stateConflict" },
+		});
+	});
+});
+
 describe("addManualMask", () => {
 	const kinds: MaskKind[] = ["personName", "address", "phone", "other"];
 	it.each(kinds.map((kind) => ({ kind })))(
