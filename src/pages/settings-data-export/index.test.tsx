@@ -6,13 +6,14 @@ vi.mock("../../components/ui/paidSignUpFlag", async (importOriginal) => ({
 	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
 }));
 import {
+	act,
 	configure,
 	fireEvent,
 	render,
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsDataExportPage from "./index";
 
 configure({ asyncUtilTimeout: 10000 });
@@ -382,4 +383,83 @@ describe("settings data export page: list failures", () => {
 			).not.toBeInTheDocument();
 		},
 	);
+});
+
+describe("settings data export page: polling while an export is prepared", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const preparingItem = exportItem({
+		id: "export-preparing",
+		status: "preparing",
+	});
+	const readyAfterPolling = exportItem({ id: "export-preparing" });
+
+	it("re-reads the history every 3 seconds during the first minute of preparing", async () => {
+		let listCalls = 0;
+		stubRoutes(
+			baseRoutes([], {
+				"GET /api/tenant/data-exports": () => {
+					listCalls += 1;
+					return json({
+						items: listCalls >= 2 ? [readyAfterPolling] : [preparingItem],
+					});
+				},
+				"GET /api/tenant/data-exports/export-preparing/files": () =>
+					json({ items: [] }),
+			}),
+		);
+		render(<SettingsDataExportPage />);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(screen.getByText("準備中")).toBeInTheDocument();
+		expect(listCalls).toBe(1);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(2999);
+		});
+		expect(listCalls).toBe(1);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+		});
+		expect(listCalls).toBe(2);
+		expect(screen.getByText("完了")).toBeInTheDocument();
+	});
+
+	it("re-reads every 30 seconds once the first minute of preparing has passed", async () => {
+		let listCalls = 0;
+		stubRoutes(
+			baseRoutes([], {
+				"GET /api/tenant/data-exports": () => {
+					listCalls += 1;
+					return json({ items: [preparingItem] });
+				},
+			}),
+		);
+		render(<SettingsDataExportPage />);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(60_000);
+		});
+		expect(listCalls).toBe(21);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(29_999);
+		});
+		expect(listCalls).toBe(21);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+		});
+		expect(listCalls).toBe(22);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(30_000);
+		});
+		expect(listCalls).toBe(23);
+	});
 });

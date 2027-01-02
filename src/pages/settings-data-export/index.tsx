@@ -14,6 +14,8 @@ import { useDocumentTitle } from "../useDocumentTitle";
 
 /** How often the page re-reads the history while an export is being prepared. */
 const PREPARING_POLL_MS = 30_000;
+const PREPARING_FAST_POLL_MS = 3_000;
+const PREPARING_FAST_WINDOW_MS = 60_000;
 
 export default function SettingsDataExportPage() {
 	useDocumentTitle("データの書き出し");
@@ -32,8 +34,21 @@ export default function SettingsDataExportPage() {
 	);
 	useEffect(() => {
 		if (!preparing) return;
-		const timer = setInterval(() => void reload(), PREPARING_POLL_MS);
-		return () => clearInterval(timer);
+		const startedAt = Date.now();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const scheduleNext = () => {
+			const elapsed = Date.now() - startedAt;
+			const delay =
+				elapsed < PREPARING_FAST_WINDOW_MS
+					? PREPARING_FAST_POLL_MS
+					: PREPARING_POLL_MS;
+			timer = setTimeout(() => {
+				void reload();
+				scheduleNext();
+			}, delay);
+		};
+		scheduleNext();
+		return () => clearTimeout(timer);
 	}, [preparing, reload]);
 	const billingForbidden =
 		billingFailure instanceof ApiError && billingFailure.status === 403;
