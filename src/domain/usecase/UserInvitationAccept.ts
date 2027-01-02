@@ -35,9 +35,20 @@ export async function UserInvitationAccept(
 	if (!user) return { ok: false as const, reason: "userNotFound" as const };
 	if (user.passwordHash !== null)
 		return { ok: false as const, reason: "userAlreadyHasPassword" as const };
-	user.passwordHash = await (deps.hashPassword ?? hashPassword)(input.password);
-	await deps.users.save(user);
-	invitation.acceptedAtIso = deps.clock.nowIso();
-	await deps.invitations.save(invitation);
+	const claimed = await deps.invitations.claimAcceptance(
+		invitation.tokenHash,
+		deps.clock.nowIso(),
+	);
+	if (!claimed)
+		return { ok: false as const, reason: "invitationAlreadyAccepted" as const };
+	try {
+		const passwordHash = await (deps.hashPassword ?? hashPassword)(
+			input.password,
+		);
+		await deps.users.save({ ...user, passwordHash });
+	} catch (error) {
+		await deps.invitations.releaseAcceptance(invitation.tokenHash);
+		throw error;
+	}
 	return { ok: true as const, userId: user.id };
 }

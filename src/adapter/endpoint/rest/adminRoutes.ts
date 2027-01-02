@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { isEmailAddressFormat } from "../../../domain/entity/EmailAddress";
 import { TenantCreate } from "../../../domain/usecase/TenantCreate";
 import { TenantStatusChange } from "../../../domain/usecase/TenantStatusChange";
 import { UserInvite } from "../../../domain/usecase/UserInvite";
@@ -35,6 +36,8 @@ export function createAdminRoutes(
 		if (denial) return denial;
 		const body = await readJson(context);
 		const ownerEmail = String(body.ownerEmail ?? "");
+		if (!isEmailAddressFormat(ownerEmail))
+			return errorResponse(context, "invalidEmail", 422);
 		const created = await TenantCreate(
 			{
 				tenants: deps.tenants,

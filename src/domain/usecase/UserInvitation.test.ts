@@ -250,3 +250,71 @@ describe("UserInvitationRevoke", () => {
 		).toBeNull();
 	});
 });
+
+describe("UserInvitationAccept concurrent acceptance", () => {
+	it("lets exactly one of two simultaneous accepts set the password", async () => {
+		const invitations = new InMemoryInvitationRepository([invitation()]);
+		const users = new InMemoryUserRepository([
+			{ ...existing, email: "staff@example.com" },
+		]);
+		const deps = (hashed: string) => ({
+			invitations,
+			users,
+			hashToken: async () => "hash:invite",
+			clock: new FixedClock("2026-01-01T00:00:00.000Z"),
+			hashPassword: async () => hashed,
+		});
+		const [first, second] = await Promise.all([
+			UserInvitationAccept(deps("hash:first"), {
+				invitationToken: "invite",
+				password: "first-password",
+			}),
+			UserInvitationAccept(deps("hash:second"), {
+				invitationToken: "invite",
+				password: "second-password",
+			}),
+		]);
+		const outcomes = [first, second].map((result) => result.ok);
+		expect(outcomes.filter(Boolean)).toHaveLength(1);
+		const winner = first.ok ? "hash:first" : "hash:second";
+		const loser = first.ok ? second : first;
+		expect(loser).toEqual({ ok: false, reason: "invitationAlreadyAccepted" });
+		expect((await users.findById("u1"))?.passwordHash).toBe(winner);
+	});
+
+	it("frees the invitation for a retry when the password cannot be saved", async () => {
+		const invitations = new InMemoryInvitationRepository([invitation()]);
+		const users = new InMemoryUserRepository([
+			{ ...existing, email: "staff@example.com" },
+		]);
+		const originalSave = users.save.bind(users);
+		let failNextSave = true;
+		users.save = async (user: User) => {
+			if (failNextSave) {
+				failNextSave = false;
+				throw new Error("transient save failure");
+			}
+			return originalSave(user);
+		};
+		const deps = {
+			invitations,
+			users,
+			hashToken: async () => "hash:invite",
+			clock: new FixedClock("2026-01-01T00:00:00.000Z"),
+			hashPassword: async () => "hash:password",
+		};
+		await expect(
+			UserInvitationAccept(deps, {
+				invitationToken: "invite",
+				password: "first-password",
+			}),
+		).rejects.toThrow("transient save failure");
+		await expect(
+			UserInvitationAccept(deps, {
+				invitationToken: "invite",
+				password: "first-password",
+			}),
+		).resolves.toEqual({ ok: true, userId: "u1" });
+		expect((await users.findById("u1"))?.passwordHash).toBe("hash:password");
+	});
+});
