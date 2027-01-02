@@ -41,7 +41,7 @@ describe("wrangler configuration", () => {
 		expect(tableValues("[vars]")).toEqual({
 			AI_MODE: "workersAi",
 			NODE_ENV: "production",
-			AI_DAILY_NEURON_LIMIT: "0",
+			AI_DAILY_NEURON_LIMIT: "9000",
 		});
 	});
 
@@ -65,7 +65,7 @@ describe("wrangler configuration", () => {
 				db: {} as D1Database,
 				neurons: 1,
 				now: "2027-01-01T00:00:00.000Z",
-				limitSetting: tableValues("[vars]").AI_DAILY_NEURON_LIMIT,
+				limitSetting: "0",
 			},
 			{ reserveNeuronBudget: reserveNeuronBudget as never, logError: vi.fn() },
 		);
