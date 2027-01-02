@@ -22,12 +22,20 @@ const { extractPdfText, createReferenceDocument } = vi.hoisted(() => ({
 }));
 vi.mock(
 	"../reference-documents/adapter/repository/useReferenceDocuments",
-	async () => ({
-		...(await vi.importActual<
+	async () => {
+		const actual = await vi.importActual<
 			typeof import("../reference-documents/adapter/repository/useReferenceDocuments")
-		>("../reference-documents/adapter/repository/useReferenceDocuments")),
-		createReferenceDocument,
-	}),
+		>("../reference-documents/adapter/repository/useReferenceDocuments");
+		return {
+			...actual,
+			createReferenceDocument: (
+				...args: Parameters<typeof actual.createReferenceDocument>
+			) =>
+				createReferenceDocument.getMockImplementation()
+					? createReferenceDocument(...args)
+					: actual.createReferenceDocument(...args),
+		};
+	},
 );
 
 vi.mock("./adapter/pdf/extractPdfText", () => ({
