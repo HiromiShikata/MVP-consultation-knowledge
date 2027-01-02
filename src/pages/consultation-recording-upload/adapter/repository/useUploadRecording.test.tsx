@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-const navigate = vi.fn();
-const transcription = vi.fn();
+const { navigate, transcription } = vi.hoisted(() => ({
+	navigate: vi.fn(),
+	transcription: vi.fn(),
+}));
 vi.mock("../../../../adapter/presentation/navigateInApp", () => ({
 	navigateInApp: navigate,
 }));

@@ -16,8 +16,10 @@ vi.mock("../../adapter/repository/http/apiRequest", async () => {
 	};
 });
 
-const extractPdfText = vi.fn();
-const createReferenceDocument = vi.fn();
+const { extractPdfText, createReferenceDocument } = vi.hoisted(() => ({
+	extractPdfText: vi.fn(),
+	createReferenceDocument: vi.fn(),
+}));
 vi.mock(
 	"../reference-documents/adapter/repository/useReferenceDocuments",
 	async () => ({
