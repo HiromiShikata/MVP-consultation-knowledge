@@ -115,6 +115,33 @@ describe("POST /api/login failure logging", () => {
 		},
 	);
 
+	it.each([
+		{
+			name: "a wrong password with a duplicate email logs null user and tenant IDs",
+			email: ownerUser.email,
+			users: [ownerUser, { ...ownerUser, id: "user-owner-duplicate" }],
+			expected: {
+				at: loggedAt,
+				event: "loginFailed",
+				clientAddress: clientIp,
+				userId: null,
+				tenantId: null,
+				reason: "invalidCredentials",
+			},
+		},
+	])("$name", async ({ email, users, expected }) => {
+		const app = makeApp({
+			users,
+			loginRateLimits: {
+				loginIp: bindingWith(true),
+				loginIpUser: bindingWith(true),
+			},
+		});
+		const { lines } = await loginAndCaptureLogs(app, email, wrongPassword);
+		expect(lines).toHaveLength(1);
+		expect(JSON.parse(lines[0])).toEqual(expected);
+	});
+
 	it("logs nothing for a correct password inside the limits", async () => {
 		const app = makeApp({
 			loginRateLimits: {

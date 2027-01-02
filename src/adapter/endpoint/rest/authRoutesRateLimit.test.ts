@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RateLimitBinding } from "./loginRateLimit";
 import { makeApp, ownerUser, password } from "./testApp";
 
@@ -21,6 +21,16 @@ const loginRequest = (email: string, loginPassword: string) =>
 			"content-type": "application/json",
 			"cf-connecting-ip": clientIp,
 		},
+		body: JSON.stringify({ email, password: loginPassword }),
+	});
+
+const loginRequestWithoutClientAddress = (
+	email: string,
+	loginPassword: string,
+) =>
+	new Request("http://localhost/api/login", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ email, password: loginPassword }),
 	});
 
@@ -91,4 +101,135 @@ describe("POST /api/login rate limiting", () => {
 			error: { code: "loginRateLimitUnavailable" },
 		});
 	});
+
+	it.each([
+		{
+			name: "an existing email logs its user and tenant IDs",
+			email: ownerUser.email,
+			userId: ownerUser.id,
+			tenantId: "tenant-sample-kintai",
+		},
+		{
+			name: "an unknown email logs null user and tenant IDs",
+			email: "ghost@example.com",
+			userId: null,
+			tenantId: null,
+		},
+	])(
+		"a missing binding outside local development logs an unavailable login for $name",
+		async ({ email, userId, tenantId }) => {
+			const app = makeApp({
+				loginRateLimits: { disabledForLocalDevelopment: false },
+			});
+			const lines: string[] = [];
+			const spy = vi
+				.spyOn(console, "log")
+				.mockImplementation((...args: unknown[]) => {
+					lines.push(args.map(String).join(" "));
+				});
+			let response: Response;
+			try {
+				response = await app.request(loginRequest(email, password));
+			} finally {
+				spy.mockRestore();
+			}
+			expect(response.status).toBe(503);
+			expect(response.headers.get("set-cookie")).toBeNull();
+			expect(await response.json()).toEqual({
+				error: { code: "loginRateLimitUnavailable" },
+			});
+			expect(lines).toHaveLength(1);
+			expect(JSON.parse(lines[0])).toEqual({
+				at: "2026-12-28T00:00:00.000Z",
+				event: "loginUnavailable",
+				clientAddress: clientIp,
+				userId,
+				tenantId,
+				reason: "loginRateLimitUnavailable",
+			});
+		},
+	);
+
+	it("propagates a non-missing rate-limit binding error without a cookie", async () => {
+		const app = makeApp({
+			loginRateLimits: {
+				loginIp: {
+					limit: async () => {
+						throw new Error("rate limit backend failed");
+					},
+				},
+				loginIpUser: bindingWith(true),
+			},
+		});
+		const response = await app.request(loginRequest(ownerUser.email, password));
+		expect(response.status).toBe(500);
+		expect(response.headers.get("set-cookie")).toBeNull();
+	});
+
+	it.each([
+		{
+			name: "an existing email",
+			email: ownerUser.email,
+			userId: ownerUser.id,
+			tenantId: "tenant-sample-kintai",
+		},
+		{
+			name: "an unknown email",
+			email: "ghost@example.com",
+			userId: null,
+			tenantId: null,
+		},
+	])(
+		"a missing client address refuses $name without calling rate limits",
+		async ({ email, userId, tenantId }) => {
+			let ipCalls = 0;
+			let ipUserCalls = 0;
+			const app = makeApp({
+				loginRateLimits: {
+					loginIp: {
+						limit: async () => {
+							ipCalls += 1;
+							return { success: true };
+						},
+					},
+					loginIpUser: {
+						limit: async () => {
+							ipUserCalls += 1;
+							return { success: true };
+						},
+					},
+				},
+			});
+			const lines: string[] = [];
+			const spy = vi
+				.spyOn(console, "log")
+				.mockImplementation((...args: unknown[]) => {
+					lines.push(args.map(String).join(" "));
+				});
+			let response: Response;
+			try {
+				response = await app.request(
+					loginRequestWithoutClientAddress(email, password),
+				);
+			} finally {
+				spy.mockRestore();
+			}
+			expect(response.status).toBe(503);
+			expect(response.headers.get("set-cookie")).toBeNull();
+			expect(await response.json()).toEqual({
+				error: { code: "loginClientAddressUnavailable" },
+			});
+			expect(ipCalls).toBe(0);
+			expect(ipUserCalls).toBe(0);
+			expect(lines).toHaveLength(1);
+			expect(JSON.parse(lines[0])).toEqual({
+				at: "2026-12-28T00:00:00.000Z",
+				event: "loginUnavailable",
+				clientAddress: null,
+				userId,
+				tenantId,
+				reason: "clientAddressUnavailable",
+			});
+		},
+	);
 });
