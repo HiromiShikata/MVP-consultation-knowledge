@@ -158,7 +158,8 @@ const createAi = (run: WorkersAiRun, usedNeurons = 0) => {
 	const details: unknown[] = [];
 	const ai = new WorkersAiConsultationAi({
 		run,
-		reserveNeurons: async (neurons) => usedNeurons + neurons <= 9000,
+		reserveNeurons: async (neurons) =>
+			usedNeurons + neurons <= 9000 ? "reserved" : "limitReached",
 		logError: (message, detail) => {
 			logged.push(message);
 			details.push(detail);
@@ -221,6 +222,22 @@ describe("WorkersAiConsultationAi", () => {
 		]);
 	});
 
+	it("reports unavailable, not the daily limit, when AI is off", async () => {
+		let called = false;
+		const ai = new WorkersAiConsultationAi({
+			run: async () => {
+				called = true;
+				return {};
+			},
+			reserveNeurons: async () => "unavailable",
+			logError: () => {},
+		});
+		expect(await ai.embed({ texts: ["a"] })).toEqual({
+			status: "failed",
+			reason: "unavailable",
+		});
+		expect(called).toBe(false);
+	});
 	it("refuses to call the model once the daily limit is reached", async () => {
 		let called = false;
 		const { ai } = createAi(async () => {
@@ -446,8 +463,10 @@ describe("reserved AI calls", () => {
 					calls++;
 					throw new Error("failed");
 				},
-				reserveNeurons: (neurons) =>
-					reserveNeuronBudget(database, neurons, now),
+				reserveNeurons: async (neurons) =>
+					(await reserveNeuronBudget(database, neurons, now))
+						? "reserved"
+						: "limitReached",
 				logError: () => {},
 			});
 			expect(await ai.embed({ texts: ["a"] })).toEqual({

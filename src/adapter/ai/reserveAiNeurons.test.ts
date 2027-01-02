@@ -24,18 +24,18 @@ describe("reserveAiNeurons", () => {
 				{ db, neurons: 10, now, limitSetting },
 				d,
 			);
-			expect(result).toBe(true);
+			expect(result).toBe("reserved");
 			expect(d.reserveNeuronBudget).toHaveBeenCalledWith(db, 10, now, limit);
 			expect(d.logError).not.toHaveBeenCalled();
 		},
 	);
 	it.each([undefined, "", "  "])(
-		"refuses the call and logs a missing setting when the limit setting is %j",
+		"reports AI unavailable and logs a missing setting when the limit setting is %j",
 		async (limitSetting) => {
 			const d = deps();
 			expect(
 				await reserveAiNeurons({ db, neurons: 10, now, limitSetting }, d),
-			).toBe(false);
+			).toBe("unavailable");
 			expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
 			expect(d.logError).toHaveBeenCalledTimes(1);
 			expect(d.logError).toHaveBeenCalledWith(
@@ -44,26 +44,26 @@ describe("reserveAiNeurons", () => {
 			);
 		},
 	);
-	it("refuses the call without a log when the limit is 0", async () => {
+	it("reports AI unavailable without a log when the limit is 0", async () => {
 		const d = deps();
 		expect(
 			await reserveAiNeurons({ db, neurons: 10, now, limitSetting: "0" }, d),
-		).toBe(false);
+		).toBe("unavailable");
 		expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
 		expect(d.logError).not.toHaveBeenCalled();
 	});
-	it("refuses the call when the reservation is over the limit", async () => {
+	it("reports the limit reached when the reservation is over the limit", async () => {
 		const d = deps(false);
 		expect(
 			await reserveAiNeurons({ db, neurons: 10, now, limitSetting: "9000" }, d),
-		).toBe(false);
+		).toBe("limitReached");
 		expect(d.reserveNeuronBudget).toHaveBeenCalledTimes(1);
 	});
-	it("refuses the call without reserving when the limit is 0", async () => {
+	it("reports AI unavailable without reserving when the limit is 0", async () => {
 		const d = deps();
 		expect(
 			await reserveAiNeurons({ db, neurons: 10, now, limitSetting: "0" }, d),
-		).toBe(false);
+		).toBe("unavailable");
 		expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
 		expect(d.logError).not.toHaveBeenCalled();
 	});
@@ -73,7 +73,7 @@ describe("reserveAiNeurons", () => {
 			const d = deps();
 			expect(
 				await reserveAiNeurons({ db, neurons: 10, now, limitSetting }, d),
-			).toBe(false);
+			).toBe("unavailable");
 			expect(d.reserveNeuronBudget).not.toHaveBeenCalled();
 			expect(d.logError).toHaveBeenCalledWith(
 				"AI daily neuron limit setting is invalid",
@@ -86,7 +86,7 @@ describe("reserveAiNeurons", () => {
 		d.reserveNeuronBudget.mockRejectedValue(new Error("database unavailable"));
 		expect(
 			await reserveAiNeurons({ db, neurons: 10, now, limitSetting: "9000" }, d),
-		).toBe(false);
+		).toBe("unavailable");
 		expect(d.logError).toHaveBeenCalledWith(
 			"AI neuron budget reservation failed",
 			"database unavailable",
