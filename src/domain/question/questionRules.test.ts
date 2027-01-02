@@ -99,11 +99,15 @@ describe("rankEvidence", () => {
 		]);
 	});
 
-	it("returns at most 16 evidence items", () => {
-		const candidates = Array.from({ length: 20 }, (_, index) =>
-			item(`p-${String(index).padStart(2, "0")}`, [1, 0]),
-		);
-		expect(rankEvidence([1, 0], candidates)).toHaveLength(EVIDENCE_MAX_COUNT);
+	it("returns at most 40 evidence items", () => {
+		expect(EVIDENCE_MAX_COUNT).toBe(40);
+		const candidates = (count: number) =>
+			Array.from({ length: count }, (_, index) =>
+				item(`p-${String(index).padStart(2, "0")}`, [1, 0]),
+			);
+		expect(rankEvidence([1, 0], candidates(41))).toHaveLength(40);
+		expect(rankEvidence([1, 0], candidates(40))).toHaveLength(40);
+		expect(rankEvidence([1, 0], candidates(39))).toHaveLength(39);
 	});
 
 	it("returns nothing when no candidate reaches the threshold", () => {

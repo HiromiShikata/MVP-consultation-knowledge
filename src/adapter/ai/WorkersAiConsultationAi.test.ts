@@ -89,14 +89,145 @@ describe("request and response mapping", () => {
 	});
 
 	it("builds a chat input with the system and user messages", () => {
-		expect(buildChatInput("sys", "usr", 100)).toEqual({
+		expect(
+			buildChatInput("sys", "usr", 100, {
+				name: "reply",
+				schema: { type: "object" },
+			}),
+		).toEqual({
 			messages: [
 				{ role: "system", content: "sys" },
 				{ role: "user", content: "usr" },
 			],
 			max_completion_tokens: 100,
+			chat_template_kwargs: { enable_thinking: false },
+			temperature: 0,
+			response_format: {
+				type: "json_schema",
+				json_schema: {
+					name: "reply",
+					strict: true,
+					schema: { type: "object" },
+				},
+			},
 		});
 	});
+
+	it.each([
+		{
+			name: "masking",
+			call: (ai: WorkersAiConsultationAi) =>
+				ai.proposeMasks({
+					passages: [{ id: "p1", text: "田中さんと話した" }],
+					subject: { kind: "consultation", id: "consultation-1" } as const,
+				}),
+			maxCompletionTokens: 4096,
+			jsonSchema: {
+				name: "mask",
+				strict: true,
+				schema: {
+					type: "object",
+					properties: {
+						items: {
+							type: "array",
+							items: {
+								type: "object",
+								properties: {
+									passageId: { type: "string" },
+									names: { type: "array", items: { type: "string" } },
+								},
+								required: ["passageId", "names"],
+								additionalProperties: false,
+							},
+						},
+					},
+					required: ["items"],
+					additionalProperties: false,
+				},
+			},
+		},
+		{
+			name: "summary",
+			call: (ai: WorkersAiConsultationAi) =>
+				ai.summarize({
+					title: "相談",
+					passages: [{ id: "p1", startMs: 0, maskedText: "発言" }],
+					subject: { kind: "consultation", id: "consultation-1" } as const,
+				}),
+			maxCompletionTokens: 2048,
+			jsonSchema: {
+				name: "summary",
+				strict: true,
+				schema: {
+					type: "object",
+					properties: {
+						desireText: { type: "string" },
+						decisionText: { type: "string" },
+						decisionReasonText: { type: "string" },
+						nextActionText: { type: "string" },
+					},
+					required: [
+						"desireText",
+						"decisionText",
+						"decisionReasonText",
+						"nextActionText",
+					],
+					additionalProperties: false,
+				},
+			},
+		},
+		{
+			name: "answer",
+			call: (ai: WorkersAiConsultationAi) =>
+				ai.answer({
+					question: "q",
+					evidence: [],
+					subject: { kind: "question", id: "question-1" } as const,
+				}),
+			maxCompletionTokens: 2048,
+			jsonSchema: {
+				name: "answer",
+				strict: true,
+				schema: {
+					type: "object",
+					properties: {
+						answerable: { type: "boolean" },
+						answerText: { type: ["string", "null"] },
+						citedEvidenceIds: { type: "array", items: { type: "string" } },
+						conflictingEvidenceIds: {
+							type: "array",
+							items: { type: "array", items: { type: "string" } },
+						},
+					},
+					required: [
+						"answerable",
+						"answerText",
+						"citedEvidenceIds",
+						"conflictingEvidenceIds",
+					],
+					additionalProperties: false,
+				},
+			},
+		},
+	])(
+		"sends the $name request with its own JSON schema response_format",
+		async ({ call, maxCompletionTokens, jsonSchema }) => {
+			const calls: Record<string, unknown>[] = [];
+			const { ai } = createAi(async (_model, input) => {
+				calls.push(input);
+				return { choices: [{ message: { content: "{}" } }] };
+			});
+			await call(ai);
+			expect(calls).toHaveLength(1);
+			expect(calls[0]).toEqual({
+				messages: expect.any(Array),
+				max_completion_tokens: maxCompletionTokens,
+				chat_template_kwargs: { enable_thinking: false },
+				temperature: 0,
+				response_format: { type: "json_schema", json_schema: jsonSchema },
+			});
+		},
+	);
 
 	it.each([
 		{
@@ -288,9 +419,14 @@ describe("WorkersAiConsultationAi", () => {
 		expect(calls[0]?.model).toBe("@cf/google/gemma-4-26b-a4b-it");
 		const input = calls[0]?.input ?? {};
 		expect(Object.keys(input).sort()).toEqual([
+			"chat_template_kwargs",
 			"max_completion_tokens",
 			"messages",
+			"response_format",
+			"temperature",
 		]);
+		expect(input.chat_template_kwargs).toEqual({ enable_thinking: false });
+		expect(input.temperature).toBe(0);
 		expect(typeof input.max_completion_tokens).toBe("number");
 		expect(Array.isArray(input.messages)).toBe(true);
 		for (const message of input.messages as {
@@ -336,6 +472,82 @@ describe("WorkersAiConsultationAi", () => {
 				{ passageId: "p1", startChar: 4, endChar: 6, kind: "personName" },
 			],
 		});
+	});
+
+	it("reads an unanswerable answer with null citations as no citations", async () => {
+		const { ai } = createAi(async () => ({
+			choices: [
+				{
+					message: {
+						content:
+							'{"answerable":false,"answerText":null,"citedEvidenceIds":null,"conflictingEvidenceIds":null}',
+					},
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "ok",
+			answerable: false,
+			answerText: null,
+			citedEvidenceIds: [],
+			conflictingEvidenceIds: [],
+		});
+	});
+
+	it("still fails an answerable answer whose citations are null", async () => {
+		const { ai } = createAi(async () => ({
+			choices: [
+				{
+					message: {
+						content:
+							'{"answerable":true,"answerText":"x","citedEvidenceIds":null}',
+					},
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "failed",
+			reason: "unavailable",
+		});
+	});
+
+	it("fails the answer when the reply stopped at the token limit with null content", async () => {
+		const { ai, logged } = createAi(async () => ({
+			choices: [
+				{
+					finish_reason: "length",
+					message: { content: null, reasoning: "考え中" },
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "failed",
+			reason: "unavailable",
+		});
+		expect(logged).toEqual(["workersAi answer returned an unexpected shape"]);
+	});
+
+	it("tells the answer model to conclude from the stated terms and to cite every used evidence", async () => {
+		const sent: { messages: { role: string; content: string }[] }[] = [];
+		const { ai } = createAi(async (_model, input) => {
+			sent.push(input as never);
+			return {
+				choices: [
+					{
+						message: {
+							content:
+								'{"answerable":false,"answerText":null,"citedEvidenceIds":[]}',
+						},
+					},
+				],
+			};
+		});
+		await ai.answer({ question: "q", evidence: [] });
+		const system = sent[0]?.messages[0]?.content ?? "";
+		expect(system).toContain(
+			"質問に関係する根拠が一つもないときだけ answerable を false にする。",
+		);
+		expect(system).toContain("ないときは空の配列にする。");
 	});
 
 	it("fails the answer when the JSON lacks the answerable flag", async () => {
@@ -465,6 +677,10 @@ describe("WorkersAiConsultationAi.summarize instructions", () => {
 		{
 			name: "adds nothing that was not said in the conversation",
 			phrase: "発言にないことは書かない",
+		},
+		{
+			name: "keeps the stated reasons with their numbers and conditions",
+			phrase: "根拠になった数字や条件とともに書く",
 		},
 	])("tells the model to $name", async ({ phrase }) => {
 		const sent: unknown[] = [];
