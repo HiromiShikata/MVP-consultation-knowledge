@@ -88,7 +88,14 @@ export async function ConsultationConsentDecide(
 	const atomicRepository = repositories.consents as AtomicConsentRepository;
 	if (atomicRepository.insertIfAbsent) {
 		const inserted = await atomicRepository.insertIfAbsent(consent);
-		if (!inserted) return { ok: false, reason: "consentAlreadyDecided" };
+		if (!inserted) {
+			const stored = (
+				await repositories.consents.listByConsultation(consultation.id)
+			).find((consent) => consent.participantId === participant.id);
+			if (stored?.decision === input.decision)
+				return { ok: true, consent: stored, changed: false };
+			return { ok: false, reason: "consentAlreadyDecided" };
+		}
 		return { ok: true, consent, changed: true };
 	}
 

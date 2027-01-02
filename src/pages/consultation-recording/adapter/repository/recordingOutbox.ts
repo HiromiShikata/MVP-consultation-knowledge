@@ -18,22 +18,7 @@ function open(): Promise<IDBDatabase> {
 			const oldVersion = event?.oldVersion ?? 0;
 			if (oldVersion === 0) {
 				request.result.createObjectStore(STORE_NAME, { keyPath: "key" });
-				return;
 			}
-			if (oldVersion !== 1 || request.transaction === null) return;
-			const store = request.transaction.objectStore(STORE_NAME);
-			const cursorRequest = store.openCursor();
-			cursorRequest.onsuccess = () => {
-				const cursor = cursorRequest.result;
-				if (cursor === null) return;
-				const row = cursor.value as StoredItem;
-				cursor.update({
-					...row,
-					key: storageKey(row.recordingId, row.key),
-					itemKey: row.key,
-				});
-				cursor.continue();
-			};
 		};
 		request.onsuccess = () => resolve(request.result);
 		request.onerror = () =>
