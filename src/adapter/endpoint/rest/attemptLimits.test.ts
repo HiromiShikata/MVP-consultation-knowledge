@@ -554,7 +554,7 @@ describe("login failure limit per email address and client IP", () => {
 });
 
 describe("sign-up verification and password reset mail limit per client IP", () => {
-	it("sign-up and password reset mails from one IP share 10 per rolling hour, and the 11th request gets 429 with no mail", async () => {
+	it("sign-up and password reset mails from one IP share 10 per hour counted from the first mail, and the 11th request gets 429 with no mail", async () => {
 		const flow = await createFlow();
 		for (let index = 0; index < 5; index++)
 			await flow.signUpTenant({
