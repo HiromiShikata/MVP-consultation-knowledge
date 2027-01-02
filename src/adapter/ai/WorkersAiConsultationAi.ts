@@ -109,10 +109,13 @@ export const readWhisperSegments = (
 	return segments.filter((segment) => segment.text.length > 0);
 };
 
+export type ReplyFormat = { name: string; schema: JsonObject };
+
 export const buildChatInput = (
 	system: string,
 	user: string,
 	maxTokens: number,
+	replyFormat: ReplyFormat,
 ): JsonObject => ({
 	messages: [
 		{ role: "system", content: system },
@@ -120,6 +123,14 @@ export const buildChatInput = (
 	],
 	max_completion_tokens: maxTokens,
 	chat_template_kwargs: { enable_thinking: false },
+	response_format: {
+		type: "json_schema",
+		json_schema: {
+			name: replyFormat.name,
+			strict: true,
+			schema: replyFormat.schema,
+		},
+	},
 });
 
 export const readChatText = (output: unknown): string | null => {
@@ -184,6 +195,51 @@ const SUMMARY_SYSTEM_PROMPT = [
 
 const ANSWER_SYSTEM_PROMPT =
 	'根拠だけから質問に答える。answerText は体言止めを避けた丁寧な完結した文で書き、最初の文に結論と発言者または資料名を入れる。根拠の sourceName は資料名または発言者名であり、名前がない場合は「発言者不明」と書き、名前を推測しない。不明な場合も何の発言や資料から分からないかを書く。根拠が食い違う場合は信頼度の高い根拠を優先して答え、食い違いは根拠 ID の組として返す。資料に定めがあるときは、その定めを結論にする。質問が確約や約束の有無を前提にしていて、根拠の中で確約や約束をしていないと分かるときは、answerable を true にし、確約や約束をしていないことと、代わりに何と述べているかを書く。質問に関係する根拠が一つもないときだけ answerable を false にする。citedEvidenceIds には答えに使った根拠の ID をすべて入れ、ないときは空の配列にする。JSON {"answerable":boolean,"answerText":string|null,"citedEvidenceIds":string[],"conflictingEvidenceIds":string[][]} だけで返す。';
+
+const schemaString: JsonObject = { type: "string" };
+const schemaBoolean: JsonObject = { type: "boolean" };
+const schemaObject = (properties: JsonObject): JsonObject => ({
+	type: "object",
+	properties,
+	required: Object.keys(properties),
+	additionalProperties: false,
+});
+const schemaArray = (items: JsonObject): JsonObject => ({
+	type: "array",
+	items,
+});
+
+const MASK_REPLY_FORMAT: ReplyFormat = {
+	name: "mask",
+	schema: schemaObject({
+		items: schemaArray(
+			schemaObject({
+				passageId: schemaString,
+				names: schemaArray(schemaString),
+			}),
+		),
+	}),
+};
+
+const SUMMARY_REPLY_FORMAT: ReplyFormat = {
+	name: "summary",
+	schema: schemaObject({
+		desireText: schemaString,
+		decisionText: schemaString,
+		decisionReasonText: schemaString,
+		nextActionText: schemaString,
+	}),
+};
+
+const ANSWER_REPLY_FORMAT: ReplyFormat = {
+	name: "answer",
+	schema: schemaObject({
+		answerable: schemaBoolean,
+		answerText: { type: ["string", "null"] },
+		citedEvidenceIds: schemaArray(schemaString),
+		conflictingEvidenceIds: schemaArray(schemaArray(schemaString)),
+	}),
+};
 
 const DAILY_LIMIT_REACHED = Symbol("dailyLimitReached");
 
@@ -263,7 +319,12 @@ export class WorkersAiConsultationAi implements ConsultationAi {
 	}): Promise<MaskProposalResult> {
 		const output = await this.callModel(
 			this.modelIds.masking,
-			buildChatInput(MASK_SYSTEM_PROMPT, JSON.stringify(input.passages), 4096),
+			buildChatInput(
+				MASK_SYSTEM_PROMPT,
+				JSON.stringify(input.passages),
+				4096,
+				MASK_REPLY_FORMAT,
+			),
 			"masking",
 			input.subject,
 		);
@@ -306,6 +367,7 @@ export class WorkersAiConsultationAi implements ConsultationAi {
 				SUMMARY_SYSTEM_PROMPT,
 				JSON.stringify({ title: input.title, passages: input.passages }),
 				2048,
+				SUMMARY_REPLY_FORMAT,
 			),
 			"summary",
 			input.subject,
@@ -371,6 +433,7 @@ export class WorkersAiConsultationAi implements ConsultationAi {
 				ANSWER_SYSTEM_PROMPT,
 				JSON.stringify({ question: input.question, evidence: input.evidence }),
 				2048,
+				ANSWER_REPLY_FORMAT,
 			),
 			"answer",
 			input.subject,
