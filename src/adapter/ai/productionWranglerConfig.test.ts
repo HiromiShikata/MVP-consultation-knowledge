@@ -69,7 +69,7 @@ describe("wrangler configuration", () => {
 			},
 			{ reserveNeuronBudget: reserveNeuronBudget as never, logError: vi.fn() },
 		);
-		expect(reserved).toBe(false);
+		expect(reserved).toBe("unavailable");
 		expect(reserveNeuronBudget).not.toHaveBeenCalled();
 	});
 });

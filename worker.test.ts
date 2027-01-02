@@ -23,13 +23,28 @@ const validWav = () => {
 
 describe("createDeps", () => {
 	it.each([
-		{ name: "unset", limitSetting: undefined, reservationLimit: undefined },
-		{ name: "empty", limitSetting: "", reservationLimit: undefined },
-		{ name: "invalid", limitSetting: "not-a-number", reservationLimit: undefined },
-		{ name: "9000", limitSetting: "9000", reservationLimit: 9000 },
+		{
+			name: "unset",
+			limitSetting: undefined,
+			reservationLimit: undefined,
+			reason: "unavailable",
+		},
+		{
+			name: "empty",
+			limitSetting: "",
+			reservationLimit: undefined,
+			reason: "unavailable",
+		},
+		{
+			name: "invalid",
+			limitSetting: "not-a-number",
+			reservationLimit: undefined,
+			reason: "unavailable",
+		},
+		{ name: "9000", limitSetting: "9000", reservationLimit: 9000, reason: "dailyLimit" },
 	])(
 		"wires the AI daily neuron limit for $name settings",
-		async ({ limitSetting, reservationLimit }) => {
+		async ({ limitSetting, reservationLimit, reason }) => {
 			const db = new FakeD1Database();
 			const deps = createDeps({
 				DB: db,
@@ -49,7 +64,7 @@ describe("createDeps", () => {
 					referenceDocumentNames: [],
 					subject: { kind: "consultation", id: "consultation-1" },
 				}),
-			).toEqual({ status: "failed", reason: "dailyLimit" });
+			).toEqual({ status: "failed", reason });
 
 			if (reservationLimit === undefined) {
 				expect(db.calls).toHaveLength(0);
