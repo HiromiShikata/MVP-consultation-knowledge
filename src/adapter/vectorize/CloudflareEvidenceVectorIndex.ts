@@ -1,11 +1,13 @@
 import type {
 	EvidenceVectorFilter,
 	EvidenceVectorIndex,
+	EvidenceVectorMatch,
 	EvidenceVectorRecord,
 } from "../../domain/usecase/evidenceVectorIndex";
 import { EVIDENCE_VECTOR_TOP_K } from "../../domain/question/evidenceVectorFilter";
 
 const VECTORIZE_BATCH_LIMIT = 1000;
+const VECTORIZE_GET_BY_IDS_LIMIT = 20;
 
 /** The subset of the Vectorize binding this adapter uses. */
 export type VectorizeIndexLike = {
@@ -18,6 +20,7 @@ export type VectorizeIndexLike = {
 		}[],
 	): Promise<unknown>;
 	deleteByIds(ids: string[]): Promise<unknown>;
+	getByIds(ids: string[]): Promise<{ id: string; values?: number[] }[]>;
 	query(
 		vector: number[],
 		options: {
@@ -57,12 +60,28 @@ export class CloudflareEvidenceVectorIndex implements EvidenceVectorIndex {
 			);
 	}
 
+	async fetchValues(ids: string[]): Promise<Map<string, number[]>> {
+		const values = new Map<string, number[]>();
+		for (
+			let start = 0;
+			start < ids.length;
+			start += VECTORIZE_GET_BY_IDS_LIMIT
+		) {
+			const found = await this.binding.getByIds(
+				ids.slice(start, start + VECTORIZE_GET_BY_IDS_LIMIT),
+			);
+			for (const vector of found)
+				if (vector.values !== undefined) values.set(vector.id, vector.values);
+		}
+		return values;
+	}
+
 	async query(input: {
 		namespace: string;
 		vector: number[];
 		topK: number;
 		filter: EvidenceVectorFilter;
-	}): Promise<string[]> {
+	}): Promise<EvidenceVectorMatch[]> {
 		const response = await this.binding.query(input.vector, {
 			topK: Math.min(input.topK, EVIDENCE_VECTOR_TOP_K),
 			namespace: input.namespace,
@@ -70,6 +89,9 @@ export class CloudflareEvidenceVectorIndex implements EvidenceVectorIndex {
 			returnMetadata: "none",
 			returnValues: false,
 		});
-		return response.matches.map((match) => match.id);
+		return response.matches.map((match) => ({
+			id: match.id,
+			score: match.score ?? 0,
+		}));
 	}
 }

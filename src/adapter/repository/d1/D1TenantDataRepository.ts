@@ -1,11 +1,11 @@
 import {
 	TENANT_EMAIL_KEYED_TABLES,
 	TENANT_LINKED_TABLES,
-	TENANT_OWNED_DELETION_ORDER,
 	TENANT_OWNED_TABLES,
 	TENANT_STORED_OBJECT_COLUMNS,
 } from "../../../domain/entity/TenantDataTable";
 import type {
+	EvidenceVectorBatch,
 	TenantDataExportFileRowPage,
 	TenantDataExportRowPage,
 	TenantDataRepository,
@@ -13,6 +13,11 @@ import type {
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
 
 const columnNameCache = new Map<string, string[]>();
+
+const changesOf = (result: unknown): number => {
+	const value = result as { meta?: { changes?: number }; changes?: number };
+	return value.meta?.changes ?? value.changes ?? 0;
+};
 
 const scopeOf = (table: string): string => {
 	const owned = TENANT_OWNED_TABLES.find((entry) => entry.table === table);
@@ -115,44 +120,72 @@ export class D1TenantDataRepository implements TenantDataRepository {
 		return keys;
 	}
 
-	async listEvidenceVectorPassageIds(tenantId: string): Promise<string[]> {
-		const result = await this.db
-			.prepare(
-				`SELECT e.passage_id AS passage_id FROM consultation_passage_embeddings e
-				JOIN consultations c ON c.id = e.consultation_id WHERE c.tenant_id = ?
-				UNION
-				SELECT e.passage_id AS passage_id FROM reference_document_passage_embeddings e
-				JOIN reference_document_passages p ON p.id = e.passage_id
-				JOIN reference_documents d ON d.id = p.reference_document_id WHERE d.tenant_id = ?
-				UNION
-				SELECT passage_id FROM evidence_vector_outbox WHERE tenant_id = ?`,
-			)
-			.bind(tenantId, tenantId, tenantId)
-			.all<{ passage_id: string }>();
-		return result.results.map((row) => row.passage_id);
+	async listEvidenceVectorBatch(
+		tenantId: string,
+		limit: number,
+	): Promise<EvidenceVectorBatch | null> {
+		const sources: {
+			source: EvidenceVectorBatch["source"];
+			sql: string;
+		}[] = [
+			{
+				source: "outbox",
+				sql: "SELECT id AS rid, passage_id FROM evidence_vector_outbox WHERE tenant_id = ? ORDER BY id LIMIT ?",
+			},
+			{
+				source: "consultationEmbedding",
+				sql: `SELECT e.rowid AS rid, e.passage_id AS passage_id FROM consultation_passage_embeddings e
+					JOIN consultations c ON c.id = e.consultation_id
+					WHERE c.tenant_id = ? ORDER BY e.rowid LIMIT ?`,
+			},
+			{
+				source: "referenceEmbedding",
+				sql: `SELECT e.rowid AS rid, e.passage_id AS passage_id FROM reference_document_passage_embeddings e
+					JOIN reference_document_passages p ON p.id = e.passage_id
+					JOIN reference_documents d ON d.id = p.reference_document_id
+					WHERE d.tenant_id = ? ORDER BY e.rowid LIMIT ?`,
+			},
+		];
+		for (const { source, sql } of sources) {
+			const result = await this.db
+				.prepare(sql)
+				.bind(tenantId, limit)
+				.all<{ rid: number; passage_id: string }>();
+			if (result.results.length === 0) continue;
+			return {
+				source,
+				passageIds: result.results.map((row) => row.passage_id),
+				lastRowId: Math.max(...result.results.map((row) => row.rid)),
+			};
+		}
+		return null;
 	}
 
-	async enqueueEvidenceVectorDeletes(tenantId: string): Promise<void> {
-		await this.db
+	async deleteEvidenceVectorBatch(
+		tenantId: string,
+		batch: EvidenceVectorBatch,
+	): Promise<void> {
+		const statement =
+			batch.source === "outbox"
+				? "DELETE FROM evidence_vector_outbox WHERE rowid <= ? AND tenant_id = ?"
+				: batch.source === "consultationEmbedding"
+					? "DELETE FROM consultation_passage_embeddings WHERE rowid <= ? AND consultation_id IN (SELECT id FROM consultations WHERE tenant_id = ?)"
+					: "DELETE FROM reference_document_passage_embeddings WHERE rowid <= ? AND passage_id IN (SELECT p.id FROM reference_document_passages p JOIN reference_documents d ON d.id = p.reference_document_id WHERE d.tenant_id = ?)";
+		await this.db.prepare(statement).bind(batch.lastRowId, tenantId).run();
+	}
+
+	async deleteRowsBatch(
+		tenantId: string,
+		table: string,
+		limit: number,
+	): Promise<number> {
+		const result = await this.db
 			.prepare(
-				`INSERT INTO evidence_vector_outbox (tenant_id, kind, passage_id, operation)
-				SELECT ?, 'consultationPassage', e.passage_id, 'delete'
-				FROM consultation_passage_embeddings e
-				JOIN consultations c ON c.id = e.consultation_id
-				WHERE c.tenant_id = ? AND NOT EXISTS (
-					SELECT 1 FROM evidence_vector_outbox o
-					WHERE o.tenant_id = ? AND o.kind = 'consultationPassage' AND o.passage_id = e.passage_id AND o.operation = 'delete')
-				UNION ALL
-				SELECT ?, 'referenceDocumentPassage', e.passage_id, 'delete'
-				FROM reference_document_passage_embeddings e
-				JOIN reference_document_passages p ON p.id = e.passage_id
-				JOIN reference_documents d ON d.id = p.reference_document_id
-				WHERE d.tenant_id = ? AND NOT EXISTS (
-					SELECT 1 FROM evidence_vector_outbox o
-					WHERE o.tenant_id = ? AND o.kind = 'referenceDocumentPassage' AND o.passage_id = e.passage_id AND o.operation = 'delete')`,
+				`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${scopeOf(table)} LIMIT ?)`,
 			)
-			.bind(tenantId, tenantId, tenantId, tenantId, tenantId, tenantId)
+			.bind(tenantId, limit)
 			.run();
+		return changesOf(result);
 	}
 
 	async listUserEmails(tenantId: string): Promise<string[]> {
@@ -189,18 +222,5 @@ export class D1TenantDataRepository implements TenantDataRepository {
 					.prepare(`DELETE FROM ${table} WHERE lower(${column}) = ?`)
 					.bind(email)
 					.run();
-	}
-
-	async deleteAllRows(tenantId: string): Promise<void> {
-		for (const { table } of TENANT_LINKED_TABLES)
-			await this.db
-				.prepare(`DELETE FROM ${table} WHERE ${scopeOf(table)}`)
-				.bind(tenantId)
-				.run();
-		for (const table of TENANT_OWNED_DELETION_ORDER)
-			await this.db
-				.prepare(`DELETE FROM ${table} WHERE ${scopeOf(table)}`)
-				.bind(tenantId)
-				.run();
 	}
 }

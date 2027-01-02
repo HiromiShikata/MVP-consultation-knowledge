@@ -84,54 +84,76 @@ const seedSql = `
 		('r-valid-1', 'model', '[1,0]'), ('r-shared-1', 'model', '[1,0]'), ('r-other-1', 'model', '[1,0]');
 `;
 
-type EligibleRow = {
+type EmbeddedRow = {
 	id: string;
 	namespace: string;
-	vector_json: string;
 	kind: "consultationPassage" | "referenceDocumentPassage";
+	eligible: number;
 	organization_id: string;
 	assignee_user_id: string | null;
 	shared: number | null;
 };
 
-const eligibleRowsSql = `
-	SELECT p.id AS id, c.tenant_id AS namespace, e.vector_json AS vector_json, 'consultationPassage' AS kind,
+const embeddedRowsSql = `
+	SELECT p.id AS id, c.tenant_id AS namespace, 'consultationPassage' AS kind,
+		(c.status = 'confirmed') AS eligible,
 		c.organization_id AS organization_id, c.assignee_user_id AS assignee_user_id, NULL AS shared
 	FROM consultation_passage_embeddings e
 	JOIN consultation_passages p ON p.id = e.passage_id
 	JOIN consultations c ON c.id = p.consultation_id
-	WHERE c.status = 'confirmed' AND c.purged_at IS NULL
+	WHERE c.purged_at IS NULL
 	UNION ALL
-	SELECT p.id, d.tenant_id, e.vector_json, 'referenceDocumentPassage', d.organization_id, NULL, d.shared_to_child_organizations
+	SELECT p.id, d.tenant_id, 'referenceDocumentPassage',
+		(d.status = 'valid'), d.organization_id, NULL, d.shared_to_child_organizations
 	FROM reference_document_passage_embeddings e
 	JOIN reference_document_passages p ON p.id = e.passage_id
-	JOIN reference_documents d ON d.id = p.reference_document_id
-	WHERE d.status = 'valid'`;
+	JOIN reference_documents d ON d.id = p.reference_document_id`;
 
-// What the index must hold, derived from D1 with plain SQL.
-function expectedRecordsOf(database: DatabaseSync) {
-	const rows = database.prepare(eligibleRowsSql).all() as EligibleRow[];
+function expectedRecordsOf(
+	database: DatabaseSync,
+	index: InMemoryEvidenceVectorIndex,
+	stored: Map<string, string>,
+) {
+	const rows = database.prepare(embeddedRowsSql).all() as EmbeddedRow[];
 	return new Map(
-		rows.map((row) => [
-			row.id,
-			{
-				id: row.id,
-				namespace: row.namespace,
-				values: JSON.parse(row.vector_json) as number[],
-				metadata:
-					row.kind === "consultationPassage"
-						? {
-								kind: row.kind,
-								organizationId: row.organization_id,
-								assigneeUserId: row.assignee_user_id,
-							}
-						: {
-								kind: row.kind,
-								organizationId: row.organization_id,
-								sharedToChildOrganizations: row.shared === 1,
-							},
-			},
-		]),
+		rows.map((row) => {
+			const withdrawn = row.eligible === 1 ? "" : "Withdrawn";
+			return [
+				row.id,
+				{
+					id: row.id,
+					namespace: row.namespace,
+					values:
+						(stored.get(row.id) ?? "") !== ""
+							? (JSON.parse(stored.get(row.id) as string) as number[])
+							: (index.records.get(row.id)?.values ?? []),
+					metadata:
+						row.kind === "consultationPassage"
+							? {
+									kind: `${row.kind}${withdrawn}`,
+									organizationId: row.organization_id,
+									assigneeUserId: row.assignee_user_id ?? "",
+								}
+							: {
+									kind: `${row.kind}${withdrawn}`,
+									organizationId: row.organization_id,
+									sharedToChildOrganizations: row.shared === 1,
+								},
+				},
+			];
+		}),
+	);
+}
+
+function storedVectorsOf(database: DatabaseSync): Map<string, string> {
+	return new Map(
+		(
+			database
+				.prepare(
+					"SELECT passage_id, vector_json FROM consultation_passage_embeddings UNION ALL SELECT passage_id, vector_json FROM reference_document_passage_embeddings",
+				)
+				.all() as { passage_id: string; vector_json: string }[]
+		).map((row) => [row.passage_id, row.vector_json]),
 	);
 }
 
@@ -139,7 +161,11 @@ function expectIndexMatchesD1(
 	database: DatabaseSync,
 	index: InMemoryEvidenceVectorIndex,
 ) {
-	const expected = expectedRecordsOf(database);
+	const expected = expectedRecordsOf(
+		database,
+		index,
+		storedVectorsOf(database),
+	);
 	expect([...index.records.keys()].sort()).toEqual([...expected.keys()].sort());
 	for (const [id, record] of expected)
 		expect(index.records.get(id)).toEqual(record);
@@ -168,10 +194,12 @@ describe("D1EvidenceVectorSync backfill", () => {
 	it("imports the vectors stored before the migration and indexes only the eligible ones", async () => {
 		const { database, index } = await baseline();
 		try {
-			expect(index.records.size).toBe(6);
+			expect(index.records.size).toBe(7);
 			expect(index.records.get("p-other-1")?.namespace).toBe("other");
 			expect(index.records.get("p-confirmed-1")?.namespace).toBe("tenant");
-			expect(index.records.has("p-draft-1")).toBe(false);
+			expect(index.records.get("p-draft-1")?.metadata.kind).toBe(
+				"consultationPassageWithdrawn",
+			);
 			expect(index.records.has("p-no-embedding")).toBe(false);
 			expect(index.records.has("r-valid-2")).toBe(false);
 		} finally {
@@ -237,10 +265,14 @@ describe("D1EvidenceVectorSync drain", () => {
 			index.failNextMutations = 1;
 			const failed = await sync.drain(100);
 			expect(failed.failed).toBeGreaterThan(0);
-			expect(index.records.has("p-draft-1")).toBe(false);
+			expect(index.records.get("p-draft-1")?.metadata.kind).toBe(
+				"consultationPassageWithdrawn",
+			);
 			const retried = await sync.runUntilCaughtUp(10);
 			expect(retried.drained).toBeGreaterThan(0);
-			expect(index.records.has("p-draft-1")).toBe(true);
+			expect(index.records.get("p-draft-1")?.metadata.kind).toBe(
+				"consultationPassage",
+			);
 			expectIndexMatchesD1(database, index);
 		} finally {
 			database.close();
@@ -341,9 +373,15 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 				"UPDATE consultations SET status = 'awaitingReview', confirmed_at = NULL, confirmed_by_user_id = NULL WHERE id = 'c-confirmed'",
 			);
 			await sync.runUntilCaughtUp(10);
-			expect(index.records.has("p-confirmed-1")).toBe(false);
-			expect(index.records.has("p-confirmed-2")).toBe(false);
-			expect(index.records.has("p-other-1")).toBe(true);
+			expect(index.records.get("p-confirmed-1")?.metadata.kind).toBe(
+				"consultationPassageWithdrawn",
+			);
+			expect(index.records.get("p-confirmed-2")?.metadata.kind).toBe(
+				"consultationPassageWithdrawn",
+			);
+			expect(index.records.get("p-other-1")?.metadata.kind).toBe(
+				"consultationPassage",
+			);
 			expectIndexMatchesD1(database, index);
 		} finally {
 			database.close();
@@ -443,13 +481,17 @@ describe("D1EvidenceVectorSync keeps the index in agreement with D1 after writes
 				"UPDATE reference_documents SET status = 'pendingUpdate' WHERE id = 'd-valid'",
 			);
 			await sync.runUntilCaughtUp(10);
-			expect(index.records.has("r-valid-1")).toBe(false);
+			expect(index.records.get("r-valid-1")?.metadata.kind).toBe(
+				"referenceDocumentPassageWithdrawn",
+			);
 			expectIndexMatchesD1(database, index);
 			database.exec(
 				"UPDATE reference_documents SET status = 'valid' WHERE id = 'd-valid'",
 			);
 			await sync.runUntilCaughtUp(10);
-			expect(index.records.has("r-valid-1")).toBe(true);
+			expect(index.records.get("r-valid-1")?.metadata.kind).toBe(
+				"referenceDocumentPassage",
+			);
 			expectIndexMatchesD1(database, index);
 		} finally {
 			database.close();

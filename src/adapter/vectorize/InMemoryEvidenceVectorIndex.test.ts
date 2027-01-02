@@ -29,7 +29,7 @@ describe("InMemoryEvidenceVectorIndex query", () => {
 			topK: 3,
 			filter: { kind: "consultationPassage" },
 		});
-		expect(ids).toEqual(["same", "near", "far"]);
+		expect(ids.map((match) => match.id)).toEqual(["same", "near", "far"]);
 	});
 
 	it("searches only the requested namespace", async () => {
@@ -44,7 +44,7 @@ describe("InMemoryEvidenceVectorIndex query", () => {
 			topK: 10,
 			filter: { kind: "consultationPassage" },
 		});
-		expect(ids).toEqual(["mine"]);
+		expect(ids.map((match) => match.id)).toEqual(["mine"]);
 	});
 
 	it("applies every filter key as an AND and reads {$in} as membership", async () => {
@@ -65,7 +65,7 @@ describe("InMemoryEvidenceVectorIndex query", () => {
 				organizationId: { $in: ["sales", "hr"] },
 			},
 		});
-		expect(ids.sort()).toEqual(["a", "b"]);
+		expect(ids.map((match) => match.id).sort()).toEqual(["a", "b"]);
 	});
 
 	it("returns at most topK ids and records the largest topK it was asked for", async () => {

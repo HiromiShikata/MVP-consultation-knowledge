@@ -12,7 +12,10 @@ import type { ConsultationAi } from "./consultationPorts";
 import type { Clock } from "./adapter-interface/repository";
 import type { TenantMonthlyUsageGate } from "./tenantMonthlyUsageLimit";
 
-export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
+export type EvidenceCandidate = {
+	trustSource?: EvidenceTrustSource;
+	similarity?: number;
+} & (
 	| {
 			kind: "consultationPassage";
 			passageId: string;
@@ -25,7 +28,7 @@ export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
 			/** The consultation's scheduled date and time (ISO 8601, UTC). */
 			recordedAt: string;
 			text: string;
-			vector: number[];
+			vector?: number[];
 	  }
 	| {
 			kind: "referenceDocumentPassage";
@@ -39,7 +42,7 @@ export type EvidenceCandidate = { trustSource?: EvidenceTrustSource } & (
 			/** The reference document's registration date and time (ISO 8601, UTC). */
 			recordedAt: string;
 			text: string;
-			vector: number[];
+			vector?: number[];
 	  }
 );
 

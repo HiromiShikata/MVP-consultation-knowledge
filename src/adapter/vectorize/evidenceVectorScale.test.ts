@@ -71,13 +71,9 @@ function seed(
 	const recordingInsert = database.prepare(
 		"INSERT INTO consultation_recordings (id, consultation_id, source, status, started_at, last_received_at) VALUES (?, ?, 'upload', 'recording', '2026-01-01', '2026-01-01')",
 	);
-	const passageInsert = database.prepare(
-		"INSERT INTO consultation_passages (id, consultation_id, recording_id, sequence, start_ms, end_ms, text, masked_text, speaker_kind, speaker_user_id) VALUES (?, ?, ?, ?, 0, 1000, ?, ?, NULL, NULL)",
-	);
-	const embeddingInsert = database.prepare(
-		"INSERT INTO consultation_passage_embeddings (passage_id, consultation_id, model_id, vector_json) VALUES (?, ?, 'model', ?)",
-	);
 	database.exec("BEGIN");
+	const passageRows: string[] = [];
+	const embeddingRows: string[] = [];
 	for (let c = 0; c < size.consultations; c += 1) {
 		const consultationId = `c-${c}`;
 		const organizationId = `org-${c % ORGANIZATION_COUNT}`;
@@ -93,17 +89,24 @@ function seed(
 		recordingInsert.run(`rec-${c}`, consultationId);
 		for (let p = 0; p < size.passagesPerConsultation; p += 1) {
 			const passageId = `p-${c}-${p}`;
-			passageInsert.run(
-				passageId,
-				consultationId,
-				`rec-${c}`,
-				p + 1,
-				`text ${passageId}`,
-				`text ${passageId}`,
+			passageRows.push(
+				`('${passageId}', '${consultationId}', 'rec-${c}', ${p + 1}, 0, 1000, 'text ${passageId}', 'text ${passageId}', NULL, NULL)`,
 			);
-			embeddingInsert.run(passageId, consultationId, vectorOf(c, p));
+			embeddingRows.push(
+				`('${passageId}', '${consultationId}', 'model', '${vectorOf(c, p)}')`,
+			);
 		}
 	}
+	insertInChunks(
+		database,
+		"INSERT INTO consultation_passages (id, consultation_id, recording_id, sequence, start_ms, end_ms, text, masked_text, speaker_kind, speaker_user_id) VALUES ",
+		passageRows,
+	);
+	insertInChunks(
+		database,
+		"INSERT INTO consultation_passage_embeddings (passage_id, consultation_id, model_id, vector_json) VALUES ",
+		embeddingRows,
+	);
 	const documentInsert = database.prepare(
 		"INSERT INTO reference_documents (id, tenant_id, organization_id, name, kind, shared_to_child_organizations, status, content_type, created_by_user_id, created_at, updated_at, url) VALUES (?, 'tenant', ?, ?, 'procedure', ?, 'valid', 'text/plain', 'user-0', '2026-01-01', '2026-01-01', NULL)",
 	);
@@ -124,6 +127,19 @@ function seed(
 		referenceEmbeddingInsert.run(`r-${index}`, vectorOf(index, 0));
 	}
 	database.exec("COMMIT");
+}
+
+const SEED_ROWS_PER_STATEMENT = 500;
+
+function insertInChunks(
+	database: DatabaseSync,
+	statementStart: string,
+	rows: string[],
+): void {
+	for (let start = 0; start < rows.length; start += SEED_ROWS_PER_STATEMENT)
+		database.exec(
+			`${statementStart}${rows.slice(start, start + SEED_ROWS_PER_STATEMENT).join(", ")}`,
+		);
 }
 
 // Four-dimensional vectors, varied enough that cosine order is not trivial.

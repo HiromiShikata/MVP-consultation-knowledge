@@ -156,7 +156,7 @@ describe("CloudflareEvidenceVectorIndex query", () => {
 			topK: 10,
 			filter: { kind: "consultationPassage" },
 		});
-		expect(ids).toEqual(["passage-2", "passage-1"]);
+		expect(ids.map((match) => match.id)).toEqual(["passage-2", "passage-1"]);
 	});
 
 	it("propagates a rejected Vectorize query instead of returning an empty list", async () => {
