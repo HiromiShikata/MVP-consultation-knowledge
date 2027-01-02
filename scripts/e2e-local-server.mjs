@@ -74,6 +74,7 @@ const bindings = {
 	PAID_PLAN_MONTHLY_QUESTION_COUNT: "100",
 	PAID_PLAN_STRIPE_PRICE_ID: "price_e2e_placeholder",
 	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_e2e_placeholder",
+	AI_DAILY_NEURON_LIMIT: "9000",
 };
 if (paidSignUpEnabled !== "") bindings.PAID_SIGN_UP_ENABLED = paidSignUpEnabled;
 
