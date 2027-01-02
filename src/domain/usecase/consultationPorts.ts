@@ -19,6 +19,11 @@ import type {
 	SpeakerRef,
 } from "../consultation/types";
 
+export type ScreenCaptureLimits = {
+	maxCount: number;
+	maxTotalBytes: number;
+};
+
 export type AiFailure = {
 	status: "failed";
 	reason: "unavailable" | "inputRejected" | "dailyLimit";
@@ -195,6 +200,10 @@ export interface ConsultationRepositories {
 		): Promise<ConsultationScreenCapture | null>;
 		listByRecording(recordingId: string): Promise<ConsultationScreenCapture[]>;
 		upsert(row: ConsultationScreenCapture): Promise<void>;
+		insertWithinLimits(
+			row: ConsultationScreenCapture,
+			limits: ScreenCaptureLimits,
+		): Promise<boolean>;
 	};
 	passages: {
 		listByConsultation(
@@ -216,6 +225,11 @@ export interface ConsultationRepositories {
 		): Promise<void>;
 		updateExpertNote(passageId: string, note: string | null): Promise<void>;
 		updateMaskedText(passageId: string, maskedText: string): Promise<void>;
+		compareAndSetMaskedText(
+			passageId: string,
+			expectedMaskedText: string,
+			maskedText: string,
+		): Promise<boolean>;
 		updateTextAndMasks(
 			passageId: string,
 			text: string,

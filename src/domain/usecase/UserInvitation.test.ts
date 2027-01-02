@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UserInvitationAccept } from "./UserInvitationAccept";
 import { UserInvite } from "./UserInvite";
+import { UserInvitationRevoke } from "./UserInvitationRevoke";
 import {
 	InMemoryInvitationRepository,
 	InMemoryOrganizationRepository,
@@ -27,6 +28,7 @@ const invitation = (overrides: Partial<Invitation> = {}): Invitation => ({
 	roleIds: ["r1"],
 	expiresAtIso: "2026-01-02T00:00:00.000Z",
 	acceptedAtIso: null,
+	revokedAtIso: null,
 	...overrides,
 });
 
@@ -108,6 +110,11 @@ describe("UserInvitationAccept", () => {
 			invitation({ acceptedAtIso: "2026-01-01T01:00:00.000Z" }),
 			"good-password",
 		],
+		[
+			"invitationRevoked",
+			invitation({ revokedAtIso: "2026-01-01T00:30:00.000Z" }),
+			"good-password",
+		],
 		["passwordTooShort", invitation(), "short"],
 	])("returns %s", async (reason, row, password) => {
 		const invitations = new InMemoryInvitationRepository(
@@ -157,6 +164,36 @@ describe("UserInvitationAccept", () => {
 			}),
 		).toEqual({ ok: false, reason: "invitationAlreadyAccepted" });
 	});
+	it("keeps the grants an administrator set after the invitation was created", async () => {
+		const invitations = new InMemoryInvitationRepository([invitation()]);
+		const users = new InMemoryUserRepository([
+			{ ...existing, email: "staff@example.com" },
+		]);
+		const grants = new InMemoryUserRoleGrantRepository([
+			{
+				userId: "u1",
+				roleId: "r2",
+				viewableOrganizationIds: [],
+				includeChildren: true,
+			},
+		]);
+		expect(
+			await UserInvitationAccept(
+				{
+					invitations,
+					users,
+					hashToken: async () => "hash:invite",
+					clock: new FixedClock("2026-01-01T00:00:00.000Z"),
+					hashPassword: async () => "hashed",
+					grants,
+				},
+				{ invitationToken: "invite", password: "long-enough-password" },
+			),
+		).toEqual({ ok: true, userId: "u1" });
+		expect(
+			(await grants.listByUser("u1")).map((grant) => grant.roleId),
+		).toEqual(["r2"]);
+	});
 	it("rejects accepting an invitation for a user who already has a password", async () => {
 		const invitations = new InMemoryInvitationRepository([invitation()]);
 		const users = new InMemoryUserRepository([
@@ -177,5 +214,39 @@ describe("UserInvitationAccept", () => {
 				{ invitationToken: "invite", password: "long-enough-password" },
 			),
 		).toEqual({ ok: false, reason: "userAlreadyHasPassword" });
+	});
+});
+
+describe("UserInvitationRevoke", () => {
+	it("revokes only the pending invitations of the given email in the tenant", async () => {
+		const pending = invitation({ tokenHash: "hash:pending" });
+		const accepted = invitation({
+			tokenHash: "hash:accepted",
+			acceptedAtIso: "2025-12-31T12:00:00.000Z",
+		});
+		const otherEmail = invitation({
+			tokenHash: "hash:other",
+			email: "other@example.com",
+		});
+		const invitations = new InMemoryInvitationRepository([
+			pending,
+			accepted,
+			otherEmail,
+		]);
+		expect(
+			await UserInvitationRevoke(
+				{ invitations, clock: new FixedClock("2026-01-01T00:00:00.000Z") },
+				{ tenantId: "t1", email: "staff@example.com" },
+			),
+		).toEqual({ ok: true, revokedCount: 1 });
+		expect(
+			(await invitations.findByTokenHash("hash:pending"))?.revokedAtIso,
+		).toBe("2026-01-01T00:00:00.000Z");
+		expect(
+			(await invitations.findByTokenHash("hash:accepted"))?.revokedAtIso,
+		).toBeNull();
+		expect(
+			(await invitations.findByTokenHash("hash:other"))?.revokedAtIso,
+		).toBeNull();
 	});
 });

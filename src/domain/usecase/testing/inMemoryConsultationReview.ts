@@ -114,6 +114,18 @@ export class InMemoryPassages {
 		this.updatedMaskedText.push({ passageId, maskedText });
 		this.patch(passageId, { maskedText });
 	}
+	async compareAndSetMaskedText(
+		passageId: string,
+		expectedMaskedText: string,
+		maskedText: string,
+	) {
+		const row = this.rows.get(passageId);
+		if (!row) throw new Error(`missing passage ${passageId}`);
+		if (row.maskedText !== expectedMaskedText) return false;
+		this.updatedMaskedText.push({ passageId, maskedText });
+		this.patch(passageId, { maskedText });
+		return true;
+	}
 	async updateTextAndMasks(
 		passageId: string,
 		text: string,

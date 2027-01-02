@@ -7,6 +7,23 @@ import {
 const sentences = (count: number, length: number) =>
 	Array.from({ length: count }, () => `${"あ".repeat(length - 1)}。`).join("");
 
+describe("splitReferenceDocumentText long input", () => {
+	it("splits a 1,000,000-character paragraph within the time budget without losing characters", () => {
+		const input = `${"あ".repeat(999_999)}。`;
+		const started = performance.now();
+		const passages = splitReferenceDocumentText(input);
+		const elapsedMilliseconds = performance.now() - started;
+		expect(elapsedMilliseconds).toBeLessThan(2000);
+		expect(passages.join("")).toBe(input);
+		expect(
+			passages.every(
+				(passage) =>
+					Array.from(passage).length <= REFERENCE_PASSAGE_MAX_CHARACTERS,
+			),
+		).toBe(true);
+	});
+});
+
 describe("splitReferenceDocumentText", () => {
 	it.each([
 		{

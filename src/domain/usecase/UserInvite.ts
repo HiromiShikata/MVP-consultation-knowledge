@@ -65,6 +65,7 @@ export async function UserInvite(
 			Date.parse(deps.clock.nowIso()) + input.expiresInHours * 3600000,
 		).toISOString(),
 		acceptedAtIso: null,
+		revokedAtIso: null,
 	});
 	return { ok: true as const, invitationToken: token, userId: user.id };
 }

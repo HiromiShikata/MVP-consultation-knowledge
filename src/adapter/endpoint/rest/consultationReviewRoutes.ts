@@ -65,6 +65,7 @@ export type ConsultationReviewRepositories = {
 		| "updateExpertNote"
 		| "updateTextAndMasks"
 		| "updateMaskedText"
+		| "compareAndSetMaskedText"
 		| "maxSequence"
 		| "insertMany"
 	>;
@@ -293,7 +294,11 @@ export function createConsultationReviewRoutes(deps: ConsultationReviewDeps) {
 			actor: {
 				userId: current.user.id,
 				canRecord: await auth.permitted(current, "recordConsultation"),
-				canReview: await auth.permitted(current, "reviewConsultation"),
+				canReview: await auth.permittedForOrganization(
+					current,
+					"reviewConsultation",
+					consultation.organizationId,
+				),
 			},
 		};
 	}

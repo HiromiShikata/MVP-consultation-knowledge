@@ -1,5 +1,9 @@
 import type { Clock } from "./adapter-interface/repository";
-import { MAX_SCREEN_CAPTURE_BYTES } from "./consultationRecordingAudio";
+import {
+	MAX_SCREEN_CAPTURES_PER_RECORDING,
+	MAX_SCREEN_CAPTURE_BYTES,
+	MAX_SCREEN_CAPTURE_TOTAL_BYTES,
+} from "./consultationRecordingAudio";
 import {
 	findVisibleConsultation,
 	type ConsultationRecordingCaller,
@@ -23,15 +27,22 @@ export type ScreenCaptureSaveResult =
 	| { status: "invalidRequest" }
 	| { status: "payloadTooLarge" }
 	| { status: "chunkConflict" }
-	| { status: "captureOffsetConflict" };
+	| { status: "captureOffsetConflict" }
+	| { status: "captureLimitExceeded" };
+
+const SCREEN_CAPTURE_LIMITS = {
+	maxCount: MAX_SCREEN_CAPTURES_PER_RECORDING,
+	maxTotalBytes: MAX_SCREEN_CAPTURE_TOTAL_BYTES,
+};
 
 export const screenCaptureObjectKey = (
 	tenantId: string,
 	consultationId: string,
 	recordingId: string,
 	sequence: number,
+	attemptId: string,
 ) =>
-	`tenants/${tenantId}/consultations/${consultationId}/recordings/${recordingId}/screen/${sequence}.jpg`;
+	`tenants/${tenantId}/consultations/${consultationId}/recordings/${recordingId}/screen/${sequence}-${attemptId}.jpg`;
 
 export async function saveConsultationScreenCapture(
 	ports: ConsultationRecordingPorts,
@@ -83,20 +94,39 @@ export async function saveConsultationScreenCapture(
 	if (atOffset && atOffset.offsetMs === input.offsetMs)
 		return { status: "captureOffsetConflict" };
 
+	const stored = await ports.screenCaptures.listByRecording(recording.id);
+	const storedBytes = stored.reduce((sum, row) => sum + row.byteSize, 0);
+	if (
+		stored.length >= SCREEN_CAPTURE_LIMITS.maxCount ||
+		storedBytes + input.bytes.byteLength > SCREEN_CAPTURE_LIMITS.maxTotalBytes
+	)
+		return { status: "captureLimitExceeded" };
+
 	const objectKey = screenCaptureObjectKey(
 		caller.tenantId,
 		consultation.id,
 		recording.id,
 		input.sequence,
+		crypto.randomUUID(),
 	);
 	await ports.objects.put(objectKey, input.bytes, "image/jpeg");
-	await ports.screenCaptures.upsert({
-		recordingId: recording.id,
-		sequence: input.sequence,
-		offsetMs: input.offsetMs,
-		byteSize: input.bytes.byteLength,
-		objectKey,
-	});
+	const inserted = await ports.screenCaptures.insertWithinLimits(
+		{
+			recordingId: recording.id,
+			sequence: input.sequence,
+			offsetMs: input.offsetMs,
+			byteSize: input.bytes.byteLength,
+			objectKey,
+		},
+		SCREEN_CAPTURE_LIMITS,
+	);
+	if (!inserted) {
+		await ports.objects.delete(objectKey);
+		const taken = await ports.screenCaptures.find(recording.id, input.sequence);
+		return taken
+			? { status: "chunkConflict" }
+			: { status: "captureLimitExceeded" };
+	}
 	return {
 		status: "created",
 		sequence: input.sequence,

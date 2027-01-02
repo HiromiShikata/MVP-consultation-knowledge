@@ -30,7 +30,7 @@ const createDatabase = (
 			return (
 				sql.includes("COUNT(*)") || sql.includes("MAX(sequence)")
 					? totals
-					: rows[0]
+					: (rows[0] ?? null)
 			) as T | null;
 		},
 		run: async () => {
@@ -137,6 +137,27 @@ describe("D1ConsultationPassageRepository", () => {
 		expect(
 			await new D1ConsultationPassageRepository(database).findById("c1", "p0"),
 		).toBeNull();
+	});
+
+	it.each([
+		{
+			name: "reports true when the expected masked text matched and was replaced",
+			rows: [{ id: "p1" }],
+			expected: true,
+		},
+		{
+			name: "reports false when the stored masked text no longer matches",
+			rows: [],
+			expected: false,
+		},
+	])("$name", async ({ rows, expected }) => {
+		const { database, calls } = createDatabase(rows);
+		const updated = await new D1ConsultationPassageRepository(
+			database,
+		).compareAndSetMaskedText("p1", "旧", "新");
+		expect(updated).toBe(expected);
+		expect(calls[0]?.sql).toContain("AND masked_text = ?");
+		expect(calls[0]?.args).toEqual(["新", "p1", "旧"]);
 	});
 
 	it("updates speaker and expert note with their passage values", async () => {

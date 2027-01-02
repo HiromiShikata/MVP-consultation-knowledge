@@ -70,6 +70,94 @@ const importCsv = (
 		body: JSON.stringify({ csvText }),
 	});
 
+const strongRole: Role = {
+	id: "role-strong",
+	tenantId: tenant.id,
+	name: "全体の確認と管理",
+	fixed: null,
+	permissions: ["reviewConsultation", "manageUsersAndOrganizations"],
+	viewScope: { kind: "wholeTenant" },
+};
+
+const grantRoles = (
+	app: ReturnType<typeof makeApp>,
+	cookie: string,
+	userId: string,
+	roleIds: string[],
+) =>
+	app.request(`/api/users/${userId}/grants`, {
+		method: "PUT",
+		headers: { "content-type": "application/json", cookie },
+		body: JSON.stringify({ roleIds }),
+	});
+
+describe("custom role delegation", () => {
+	it.each([
+		{ name: "the actor's own account", userId: staffUser.id },
+		{ name: "a managed user in the actor's scope", userId: colleagueUser.id },
+	])(
+		"refuses granting a role with permissions the actor lacks to $name",
+		async ({ userId }) => {
+			const app = makeApp({
+				users: [ownerUser, staffUser, colleagueUser],
+				roles: [ownerRole, superAdminRole, careManagerRole, strongRole],
+				grants: [{ userId: staffUser.id, roleId: careManagerRole.id }],
+			});
+			const cookie = await signedInAs(app, staffUser.email);
+			const response = await grantRoles(app, cookie, userId, [strongRole.id]);
+			expect(response.status).toBe(403);
+		},
+	);
+
+	it("refuses an invitation that grants a role with permissions the actor lacks", async () => {
+		const app = makeApp({
+			users: [ownerUser, staffUser],
+			roles: [ownerRole, superAdminRole, careManagerRole, strongRole],
+			grants: [{ userId: staffUser.id, roleId: careManagerRole.id }],
+		});
+		const cookie = await signedInAs(app, staffUser.email);
+		const response = await app.request("/api/users", {
+			method: "POST",
+			headers: { "content-type": "application/json", cookie },
+			body: JSON.stringify({
+				name: "例 四郎",
+				email: "invitee@example.com",
+				organizationId: care.id,
+				roleIds: [strongRole.id],
+			}),
+		});
+		expect(response.status).toBe(403);
+	});
+
+	it("refuses a CSV row granting a role with permissions the actor lacks", async () => {
+		const app = makeApp({
+			users: [ownerUser, staffUser],
+			roles: [ownerRole, superAdminRole, careManagerRole, strongRole],
+			grants: [{ userId: staffUser.id, roleId: careManagerRole.id }],
+		});
+		const cookie = await signedInAs(app, staffUser.email);
+		const response = await importCsv(
+			app,
+			cookie,
+			`${csvHeader}例 四郎,invitee@example.com,業務支援部,全体の確認と管理\n`,
+		);
+		expect(response.status).toBe(422);
+	});
+
+	it("grants a role whose permissions the actor holds within its scope", async () => {
+		const app = makeApp({
+			users: [ownerUser, staffUser, colleagueUser],
+			roles: [ownerRole, superAdminRole, careManagerRole],
+			grants: [{ userId: staffUser.id, roleId: careManagerRole.id }],
+		});
+		const cookie = await signedInAs(app, staffUser.email);
+		const response = await grantRoles(app, cookie, colleagueUser.id, [
+			careManagerRole.id,
+		]);
+		expect(response.status).toBe(200);
+	});
+});
+
 describe("user CSV import authorization", () => {
 	it("refuses a CSV row that grants SuperAdmin, even to a new user", async () => {
 		const app = makeApp();
@@ -129,13 +217,15 @@ describe("user CSV import authorization", () => {
 		const response = await importCsv(
 			app,
 			cookie,
-			`${csvHeader}例 次郎,colleague@example.com,業務支援部,閲覧のみ\n`,
+			`${csvHeader}例 次郎,colleague@example.com,業務支援部,${careManagerRole.name}\n`,
 		);
 		expect(response.status).toBe(200);
 		const colleague = await app.request(`/api/users/${colleagueUser.id}`, {
 			headers: { cookie },
 		});
-		expect(await colleague.json()).toMatchObject({ roleIds: [viewerRole.id] });
+		expect(await colleague.json()).toMatchObject({
+			roleIds: [careManagerRole.id],
+		});
 	});
 });
 

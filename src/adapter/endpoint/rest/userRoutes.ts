@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import type { PermissionKey } from "../../../domain/entity/Permission";
 import type { Role } from "../../../domain/entity/Role";
 import type { User } from "../../../domain/entity/User";
 import { UserCsvImport } from "../../../domain/usecase/UserCsvImport";
@@ -35,10 +36,49 @@ export function createUserRoutes(deps: KnowledgeDeps, auth: Auth) {
 					organizationId,
 				);
 
-	const canGrantRole = async (current: Current, role: Role) => {
+	const canHoldPermissionForScope = async (
+		current: Current,
+		permission: PermissionKey,
+		role: Role,
+		organizationId: string | null,
+	) => {
+		if (role.viewScope.kind === "wholeTenant")
+			return auth.permittedWholeTenant(current, permission);
+		if (role.viewScope.kind === "selectedOrganizations") {
+			for (const selectedId of role.viewScope.organizationIds)
+				if (
+					!(await auth.permittedForOrganization(
+						current,
+						permission,
+						selectedId,
+					))
+				)
+					return false;
+			return true;
+		}
+		return organizationId === null
+			? auth.permittedWholeTenant(current, permission)
+			: auth.permittedForOrganization(current, permission, organizationId);
+	};
+
+	const canGrantRole = async (
+		current: Current,
+		role: Role,
+		organizationId: string | null,
+	) => {
 		if (role.fixed === "superAdmin") return false;
 		if (role.fixed === "owner")
 			return auth.isSuperAdmin(current) || isOwner(current);
+		for (const permission of role.permissions)
+			if (
+				!(await canHoldPermissionForScope(
+					current,
+					permission,
+					role,
+					organizationId,
+				))
+			)
+				return false;
 		return true;
 	};
 
@@ -135,7 +175,7 @@ export function createUserRoutes(deps: KnowledgeDeps, auth: Auth) {
 		for (const roleId of roleIds) {
 			const role = roles.find((candidate) => candidate.id === roleId);
 			if (!role) return errorResponse(context, "invalidReference", 422);
-			if (!(await canGrantRole(result.current, role)))
+			if (!(await canGrantRole(result.current, role, organizationId)))
 				return errorResponse(context, "forbidden");
 		}
 		const invited = await UserInvite(
@@ -257,7 +297,7 @@ export function createUserRoutes(deps: KnowledgeDeps, auth: Auth) {
 		for (const roleId of roleIds) {
 			const role = roles.find((candidate) => candidate.id === roleId);
 			if (!role) return errorResponse(context, "invalidReference", 422);
-			if (!(await canGrantRole(result.current, role)))
+			if (!(await canGrantRole(result.current, role, user.organizationId)))
 				return errorResponse(context, "forbidden");
 		}
 		await deps.grants.replaceByUser(
@@ -285,7 +325,8 @@ export function createUserRoutes(deps: KnowledgeDeps, auth: Auth) {
 					(change.existingUser === null ||
 						(await canManageUser(result.current, change.existingUser))) &&
 					(await canManageOrganization(result.current, change.organizationId)),
-				isRoleGrantAllowed: (role) => canGrantRole(result.current, role),
+				isRoleGrantAllowed: (role, change) =>
+					canGrantRole(result.current, role, change.organizationId),
 			},
 			{
 				tenantId: result.current.tenant.id,

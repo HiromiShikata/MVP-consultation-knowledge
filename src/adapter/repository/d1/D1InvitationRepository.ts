@@ -6,6 +6,7 @@ type Database = {
 		bind(...values: (string | null)[]): {
 			run(): Promise<unknown>;
 			first<T>(): Promise<T | null>;
+			all<T>(): Promise<{ results: T[] }>;
 		};
 	};
 };
@@ -17,6 +18,7 @@ type InvitationRow = {
 	role_ids_json: string;
 	expires_at_iso: string;
 	accepted_at_iso: string | null;
+	revoked_at_iso: string | null;
 };
 
 const mapInvitation = (row: InvitationRow): Invitation => ({
@@ -26,10 +28,11 @@ const mapInvitation = (row: InvitationRow): Invitation => ({
 	roleIds: JSON.parse(row.role_ids_json) as string[],
 	expiresAtIso: row.expires_at_iso,
 	acceptedAtIso: row.accepted_at_iso ?? null,
+	revokedAtIso: row.revoked_at_iso ?? null,
 });
 
 const invitationSelect =
-	"SELECT token_hash,tenant_id,email,role_ids_json,expires_at_iso,accepted_at_iso FROM invitations";
+	"SELECT token_hash,tenant_id,email,role_ids_json,expires_at_iso,accepted_at_iso,revoked_at_iso FROM invitations";
 
 export class D1InvitationRepository implements InvitationRepository {
 	constructor(private readonly database: Database) {}
@@ -38,7 +41,7 @@ export class D1InvitationRepository implements InvitationRepository {
 		const nowIso = new Date().toISOString();
 		await this.database
 			.prepare(
-				"INSERT INTO invitations (id,tenant_id,email,token_hash,role_ids_json,expires_at_iso,accepted_at_iso,created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET accepted_at_iso=excluded.accepted_at_iso",
+				"INSERT INTO invitations (id,tenant_id,email,token_hash,role_ids_json,expires_at_iso,accepted_at_iso,revoked_at_iso,created_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET accepted_at_iso=excluded.accepted_at_iso, revoked_at_iso=excluded.revoked_at_iso",
 			)
 			.bind(
 				crypto.randomUUID(),
@@ -48,6 +51,7 @@ export class D1InvitationRepository implements InvitationRepository {
 				JSON.stringify(invitation.roleIds),
 				invitation.expiresAtIso,
 				invitation.acceptedAtIso,
+				invitation.revokedAtIso ?? null,
 				nowIso,
 			)
 			.run();
@@ -65,5 +69,13 @@ export class D1InvitationRepository implements InvitationRepository {
 			.bind(hash, first.tenant_id)
 			.first<InvitationRow>();
 		return row ? mapInvitation(row) : null;
+	}
+
+	async listByTenantAndEmail(tenantId: string, email: string) {
+		const result = await this.database
+			.prepare(`${invitationSelect} WHERE tenant_id = ? AND email = ?`)
+			.bind(tenantId, email)
+			.all<InvitationRow>();
+		return result.results.map(mapInvitation);
 	}
 }

@@ -140,6 +140,20 @@ export class D1ConsultationPassageRepository {
 			.run();
 	}
 
+	async compareAndSetMaskedText(
+		passageId: string,
+		expectedMaskedText: string,
+		maskedText: string,
+	): Promise<boolean> {
+		const updated = await this.database
+			.prepare(
+				"UPDATE consultation_passages SET masked_text = ? WHERE id = ? AND masked_text = ? RETURNING id",
+			)
+			.bind(maskedText, passageId, expectedMaskedText)
+			.first<{ id: string }>();
+		return updated !== null;
+	}
+
 	async updateSpeaker(
 		passageId: string,
 		speaker: SpeakerRef | null,

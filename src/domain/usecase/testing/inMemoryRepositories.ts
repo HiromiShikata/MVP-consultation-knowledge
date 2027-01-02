@@ -80,6 +80,12 @@ export class InMemoryInvitationRepository implements InvitationRepository {
 	async findByTokenHash(tokenHash: string) {
 		return this.rows.get(tokenHash) ?? null;
 	}
+	async listByTenantAndEmail(tenantId: string, email: string) {
+		return [...this.rows.values()].filter(
+			(invitation) =>
+				invitation.tenantId === tenantId && invitation.email === email,
+		);
+	}
 }
 
 export class InMemoryOrganizationRepository implements OrganizationRepository {

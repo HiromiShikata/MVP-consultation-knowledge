@@ -7,3 +7,10 @@ playwright-report/
 e2e/auth-state.json
 .storybook/storybook.lock
 .wrangler.deploy.toml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json

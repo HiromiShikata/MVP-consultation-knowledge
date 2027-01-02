@@ -87,6 +87,7 @@ const FAILURE_RESPONSES: Record<
 	invalidAudio: { status: 422, code: "invalidAudio" },
 	chunkConflict: { status: 409, code: "chunkConflict" },
 	captureOffsetConflict: { status: 409, code: "captureOffsetConflict" },
+	captureLimitExceeded: { status: 409, code: "captureLimitExceeded" },
 	invalidChunkSequence: { status: 409, code: "invalidChunkSequence" },
 };
 

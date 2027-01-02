@@ -5,6 +5,7 @@ export type Invitation = {
 	roleIds: string[];
 	expiresAtIso: string;
 	acceptedAtIso: string | null;
+	revokedAtIso: string | null;
 };
 
 export function createInvitationToken(): string {
