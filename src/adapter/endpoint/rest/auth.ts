@@ -93,7 +93,7 @@ export function createAuth(deps: KnowledgeDeps) {
 			roles.some(
 				(role) =>
 					role.id === grant.roleId &&
-					(role.fixed !== null || role.permissions.includes(permission)),
+					(role.fixed === "owner" || role.permissions.includes(permission)),
 			),
 		);
 	}
@@ -112,7 +112,7 @@ export function createAuth(deps: KnowledgeDeps) {
 		return grants.some((grant) => {
 			const role = roles.find((candidate) => candidate.id === grant.roleId);
 			if (!role) return false;
-			if (role.fixed === null && !role.permissions.includes(permission))
+			if (role.fixed !== "owner" && !role.permissions.includes(permission))
 				return false;
 			return RoleViewsOrganization({
 				scope: role.fixed === null ? role.viewScope : { kind: "wholeTenant" },
@@ -134,7 +134,7 @@ export function createAuth(deps: KnowledgeDeps) {
 			roles.some(
 				(role) =>
 					role.id === grant.roleId &&
-					(role.fixed !== null ||
+					(role.fixed === "owner" ||
 						(role.permissions.includes(permission) &&
 							role.viewScope.kind === "wholeTenant")),
 			),

@@ -24,6 +24,15 @@ export interface InvitationRepository {
 	save(invitation: Invitation): Promise<void>;
 	findByTokenHash(tokenHash: string): Promise<Invitation | null>;
 	listByTenantAndEmail(tenantId: string, email: string): Promise<Invitation[]>;
+	/**
+	 * Atomically marks the invitation accepted when it has not been accepted yet.
+	 * Returns true only for the single caller whose claim succeeded.
+	 */
+	claimAcceptance(tokenHash: string, acceptedAtIso: string): Promise<boolean>;
+	/**
+	 * Clears a claim made by claimAcceptance, so the invitation can be accepted again.
+	 */
+	releaseAcceptance(tokenHash: string): Promise<void>;
 }
 export interface OrganizationRepository {
 	listByTenant(tenantId: string): Promise<Organization[]>;

@@ -64,6 +64,62 @@ describe("parseOrganizationCsv", () => {
 		},
 	];
 
+	const quotedFieldCases = [
+		{
+			name: "keeps a comma inside a quoted organization name",
+			text: '組織名,親の組織名\n"研究,開発",',
+			expected: {
+				ok: true,
+				rows: [{ name: "研究,開発", parentName: null }],
+			},
+		},
+		{
+			name: "keeps a comma inside a quoted parent name",
+			text: '組織名,親の組織名\n"研究,開発",\n開発,"研究,開発"',
+			expected: {
+				ok: true,
+				rows: [
+					{ name: "研究,開発", parentName: null },
+					{ name: "開発", parentName: "研究,開発" },
+				],
+			},
+		},
+		{
+			name: "unescapes a doubled quote inside a quoted field",
+			text: '組織名,親の組織名\n"A ""B"" C",',
+			expected: {
+				ok: true,
+				rows: [{ name: 'A "B" C', parentName: null }],
+			},
+		},
+		{
+			name: "still rejects an unquoted extra column",
+			text: "組織名,親の組織名\n研究,開発,",
+			errorLine: 2,
+		},
+		{
+			name: "rejects an unterminated quoted field",
+			text: '組織名,親の組織名\n"研究,開発,',
+			errorLine: 2,
+		},
+	];
+
+	for (const testCase of quotedFieldCases) {
+		test(testCase.name, () => {
+			const result = parseOrganizationCsv(testCase.text);
+			if ("expected" in testCase) {
+				expect(result).toEqual(testCase.expected);
+			} else {
+				expect(result.ok).toBe(false);
+				if (!result.ok) {
+					expect(
+						result.errors.some((error) => error.line === testCase.errorLine),
+					).toBe(true);
+				}
+			}
+		});
+	}
+
 	for (const testCase of cases) {
 		test(testCase.name, () => {
 			const result = parseOrganizationCsv(testCase.text);

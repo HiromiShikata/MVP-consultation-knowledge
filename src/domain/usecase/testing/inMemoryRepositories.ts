@@ -86,6 +86,16 @@ export class InMemoryInvitationRepository implements InvitationRepository {
 				invitation.tenantId === tenantId && invitation.email === email,
 		);
 	}
+	async claimAcceptance(tokenHash: string, acceptedAtIso: string) {
+		const row = this.rows.get(tokenHash);
+		if (!row || row.acceptedAtIso !== null) return false;
+		row.acceptedAtIso = acceptedAtIso;
+		return true;
+	}
+	async releaseAcceptance(tokenHash: string) {
+		const row = this.rows.get(tokenHash);
+		if (row) row.acceptedAtIso = null;
+	}
 }
 
 export class InMemoryOrganizationRepository implements OrganizationRepository {

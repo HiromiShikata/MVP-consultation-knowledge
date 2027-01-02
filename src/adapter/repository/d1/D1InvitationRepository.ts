@@ -57,6 +57,25 @@ export class D1InvitationRepository implements InvitationRepository {
 			.run();
 	}
 
+	async claimAcceptance(hash: string, acceptedAtIso: string) {
+		const claimed = await this.database
+			.prepare(
+				"UPDATE invitations SET accepted_at_iso = ? WHERE token_hash = ? AND accepted_at_iso IS NULL RETURNING token_hash",
+			)
+			.bind(acceptedAtIso, hash)
+			.first<{ token_hash: string }>();
+		return claimed !== null;
+	}
+
+	async releaseAcceptance(hash: string) {
+		await this.database
+			.prepare(
+				"UPDATE invitations SET accepted_at_iso = NULL WHERE token_hash = ?",
+			)
+			.bind(hash)
+			.run();
+	}
+
 	async findByTokenHash(hash: string) {
 		const first = await this.database
 			.prepare(`${invitationSelect} WHERE token_hash = ?`)

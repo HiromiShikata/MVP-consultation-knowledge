@@ -21,6 +21,42 @@ export function organizationCsvSampleText(): string {
 
 const HEADER = ORGANIZATION_CSV_COLUMNS.join(",");
 
+/**
+ * Splits one CSV line into fields. A comma inside a double-quoted field stays
+ * part of that field, and a doubled quote inside a quoted field is one quote.
+ * Returns null when a quoted field is never closed.
+ */
+function splitCsvFields(line: string): string[] | null {
+	const fields: string[] = [];
+	let field = "";
+	let quoted = false;
+	let index = 0;
+	while (index < line.length) {
+		const char = line[index];
+		if (quoted) {
+			if (char === '"' && line[index + 1] === '"') {
+				field += '"';
+				index += 1;
+			} else if (char === '"') {
+				quoted = false;
+			} else {
+				field += char;
+			}
+		} else if (char === '"') {
+			quoted = true;
+		} else if (char === ",") {
+			fields.push(field);
+			field = "";
+		} else {
+			field += char;
+		}
+		index += 1;
+	}
+	if (quoted) return null;
+	fields.push(field);
+	return fields;
+}
+
 export function parseOrganizationCsv(
 	text: string,
 	existingOrganizationNames: ReadonlySet<string> = new Set(),
@@ -44,9 +80,15 @@ export function parseOrganizationCsv(
 	const names = new Set<string>();
 	for (let index = 1; index < lines.length; index += 1) {
 		const lineNumber = index + 1;
-		const columns = lines[index]
-			.split(",")
-			.map((column) => column.trim().replace(/^"|"$/g, ""));
+		const fields = splitCsvFields(lines[index]);
+		if (fields === null) {
+			errors.push({
+				line: lineNumber,
+				message: "引用符が閉じていません",
+			});
+			continue;
+		}
+		const columns = fields.map((column) => column.trim());
 		if (columns.length !== 2) {
 			errors.push({
 				line: lineNumber,
