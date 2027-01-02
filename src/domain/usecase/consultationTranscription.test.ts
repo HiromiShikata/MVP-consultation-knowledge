@@ -248,15 +248,15 @@ describe("runConsultationTranscriptionSteps", () => {
 			failureCode: null,
 			processedChunks: 3,
 			remainingChunks: 0,
-			passageCount: 15,
+			passageCount: 17,
 			aiError: false,
 			aiDailyLimit: false,
 		});
 		expect(store.consultations[0]?.status).toBe("awaitingReview");
 		expect(store.passages.map((row) => row.sequence)).toEqual(
-			Array.from({ length: 15 }, (_, index) => index + 1),
+			Array.from({ length: 17 }, (_, index) => index + 1),
 		);
-		expect(store.passages[4]?.startMs).toBe(44670);
+		expect(store.passages[4]?.startMs).toBe(40070);
 		expect(store.masks).toEqual([]);
 		expect(store.summaries[0]).toMatchObject({
 			source: "ai",
