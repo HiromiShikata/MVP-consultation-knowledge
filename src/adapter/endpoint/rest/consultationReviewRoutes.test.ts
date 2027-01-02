@@ -40,7 +40,7 @@ import type { Tenant } from "../../../domain/entity/Tenant";
 const tenant: Tenant = {
 	id: TENANT_ID,
 	slug: "sample-kintai",
-	companyName: "勤怠サービス（見本）",
+	companyName: "勤怠サービス",
 	industry: null,
 	retentionDays: 1095,
 	status: "active",

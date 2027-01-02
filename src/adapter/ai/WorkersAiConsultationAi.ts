@@ -1,3 +1,4 @@
+import type { NeuronReservation } from "./reserveAiNeurons";
 import { evidenceConflictParse } from "../../domain/consultation/evidenceConflict";
 import type {
 	AiSubject,
@@ -41,7 +42,7 @@ export type AiFailureDetail = {
 
 export type WorkersAiDependencies = {
 	run: WorkersAiRun;
-	reserveNeurons: (neurons: number) => Promise<boolean>;
+	reserveNeurons: (neurons: number) => Promise<NeuronReservation>;
 	logError: (message: string, detail: AiFailureDetail) => void;
 };
 
@@ -199,8 +200,9 @@ export class WorkersAiConsultationAi implements ConsultationAi {
 		const usageOperation: AiUsageOperation =
 			operation === "transcribe" ? "transcription" : operation;
 		const neurons = estimateRequestNeurons(usageOperation, input, audioMinutes);
-		if (!(await this.dependencies.reserveNeurons(neurons)))
-			return DAILY_LIMIT_REACHED;
+		const reservation = await this.dependencies.reserveNeurons(neurons);
+		if (reservation === "limitReached") return DAILY_LIMIT_REACHED;
+		if (reservation === "unavailable") return null;
 		try {
 			return await this.dependencies.run(model, input);
 		} catch (error) {

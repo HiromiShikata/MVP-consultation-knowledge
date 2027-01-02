@@ -6,7 +6,7 @@ const meta: Meta<typeof TenantSettingsForm> = {
 	component: TenantSettingsForm,
 	args: {
 		initial: {
-			companyName: "勤怠サービス（見本）",
+			companyName: "勤怠サービス",
 			industry: "勤怠クラウドサービス",
 			retentionDays: 1095,
 			minimumExperienceYears: 3,

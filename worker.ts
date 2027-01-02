@@ -35,6 +35,7 @@ import {
 	parseConsultationAiMode,
 } from "./src/adapter/ai/createConsultationAi";
 import { reserveNeuronBudget } from "./src/adapter/ai/neuronReservation";
+import { reserveAiNeurons } from "./src/adapter/ai/reserveAiNeurons";
 import type { WorkersAiRun } from "./src/adapter/ai/WorkersAiConsultationAi";
 import { embedConsultationPassages } from "./src/domain/usecase/consultationTranscription";
 import type { ConsultationIndexOutcome } from "./src/domain/usecase/ConsultationStatusChange";
@@ -46,12 +47,13 @@ type Bindings = {
 	OBJECTS: R2Bucket;
 	AI?: { run: WorkersAiRun };
 	AI_MODE?: string;
+	AI_DAILY_NEURON_LIMIT?: string;
 	NODE_ENV?: string;
 };
 
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
-function createDeps(env: Bindings): AppDeps {
+export function createDeps(env: Bindings): AppDeps {
 	const consultation = new D1ConsultationRepository(env.DB);
 	const recording = new D1ConsultationRecordingRepository(env.DB);
 	const objects = new R2ConsultationObjectStore(env.OBJECTS);
@@ -83,7 +85,18 @@ function createDeps(env: Bindings): AppDeps {
 				? {
 						run: env.AI.run.bind(env.AI),
 						reserveNeurons: (neurons) =>
-							reserveNeuronBudget(env.DB, neurons, new Date().toISOString()),
+							reserveAiNeurons(
+								{
+									db: env.DB,
+									neurons,
+									now: new Date().toISOString(),
+									limitSetting: env.AI_DAILY_NEURON_LIMIT,
+								},
+								{
+									reserveNeuronBudget,
+									logError: (message, detail) => console.error(message, detail),
+								},
+							),
 						logError: (message, detail) => console.error(message, detail),
 					}
 				: null,

@@ -248,7 +248,7 @@ const statements = [
 	"DELETE FROM roles",
 	"DELETE FROM organizations",
 	"DELETE FROM tenants",
-	`INSERT INTO tenants (id, company_name, slug, industry, status, consultation_retention_days, created_at) VALUES (${quote(tenantId)}, '勤怠サービス（見本）', 'sample-kintai', '組織データ分離検証', 'active', 1095, ${quote(now)})`,
+	`INSERT INTO tenants (id, company_name, slug, industry, status, consultation_retention_days, created_at) VALUES (${quote(tenantId)}, '勤怠サービス', 'sample-kintai', '組織データ分離検証', 'active', 1095, ${quote(now)})`,
 	`INSERT INTO tenants (id, company_name, slug, industry, status, consultation_retention_days, created_at) VALUES (${quote(otherTenantId)}, '別組織', 'isolated', '組織データ分離検証', 'active', 1095, ${quote(now)})`,
 	...organizations.map(
 		(organization) =>
@@ -281,6 +281,8 @@ try {
 		"npx",
 		[
 			"wrangler",
+			"--config",
+			"wrangler.local.toml",
 			"d1",
 			"execute",
 			databaseName,

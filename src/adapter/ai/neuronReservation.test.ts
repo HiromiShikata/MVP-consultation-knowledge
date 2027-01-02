@@ -3,12 +3,15 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { createNodeSqliteDatabase } from "../repository/d1/nodeSqliteDatabase";
+import {
+	parseDailyNeuronLimit,
+	reserveNeuronBudget,
+} from "./neuronReservation";
 
 const today = "2026-12-30T23:59:59.000Z";
 const tomorrow = "2026-12-31T00:00:00.000Z";
 
 async function openBudget() {
-	const { reserveNeuronBudget } = await import("./neuronReservation");
 	const sqlite = new DatabaseSync(":memory:");
 	for (const name of [
 		"0001_foundation.sql",
@@ -25,6 +28,7 @@ async function openBudget() {
 	const database = createNodeSqliteDatabase(sqlite);
 	return {
 		sqlite,
+		database,
 		reserve: (neurons: number, now = today) =>
 			reserveNeuronBudget(database, neurons, now),
 	};
@@ -78,6 +82,42 @@ describe("atomic daily Neurons reservations", () => {
 			expect(await reserve(1)).toBe(false);
 			expect(await reserve(9000, tomorrow)).toBe(true);
 			expect(await reserve(1, tomorrow)).toBe(false);
+		} finally {
+			sqlite.close();
+		}
+	});
+});
+
+describe("daily neuron limit", () => {
+	it.each([
+		[undefined, 0],
+		["", 0],
+		["  \t", 0],
+		["not-a-number", 0],
+		["-1", 0],
+		["9001", 0],
+		["0", 0],
+		["9000", 9000],
+		["123.5", 123.5],
+	])("parses %s as %s", (value, expected) => {
+		expect(parseDailyNeuronLimit(value)).toBe(expected);
+	});
+
+	it.each([
+		[0, false],
+		[9000, true],
+		[9001, false],
+	])("reserves with limit %s as %s", async (limit, expected) => {
+		const { sqlite, database } = await openBudget();
+		try {
+			expect(
+				await reserveNeuronBudget(
+					database,
+					1,
+					"2026-12-30T10:00:00.000Z",
+					limit,
+				),
+			).toBe(expected);
 		} finally {
 			sqlite.close();
 		}

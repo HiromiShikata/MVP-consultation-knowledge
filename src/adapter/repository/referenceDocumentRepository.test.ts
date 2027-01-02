@@ -25,7 +25,7 @@ const openRepository = () => {
 	sqlite.exec(migration("0005_evidence_provenance.sql"));
 	sqlite.exec(migration("0006_reference_document_kind.sql"));
 	sqlite.exec(`
-		INSERT INTO tenants (id, company_name, slug, created_at) VALUES ('tenant-sample-kintai', '勤怠サービス（見本）', 'sample-kintai', '2026-12-01T00:00:00.000Z');
+		INSERT INTO tenants (id, company_name, slug, created_at) VALUES ('tenant-sample-kintai', '勤怠サービス', 'sample-kintai', '2026-12-01T00:00:00.000Z');
 		INSERT INTO organizations (id, tenant_id, name, parent_id) VALUES ('org-head', 'tenant-sample-kintai', '本社', NULL);
 		INSERT INTO users (id, tenant_id, name, email, organization_id, created_at) VALUES ('user-aoki', 'tenant-sample-kintai', '青木', 'aoki@example.com', 'org-head', '2026-12-01T00:00:00.000Z');
 	`);

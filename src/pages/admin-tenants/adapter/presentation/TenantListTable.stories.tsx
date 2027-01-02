@@ -9,7 +9,7 @@ const meta: Meta<typeof TenantListTable> = {
 			{
 				id: "t1",
 				slug: "sample-kintai",
-				companyName: "勤怠サービス（見本）",
+				companyName: "勤怠サービス",
 				industry: "勤怠クラウドサービス",
 				retentionDays: 1095,
 				status: "active",

@@ -130,7 +130,7 @@ function createHarness() {
 		const tenant: Tenant = {
 			id: TENANT,
 			slug: "sample-kintai",
-			companyName: "勤怠サービス（見本）",
+			companyName: "勤怠サービス",
 			industry: null,
 			retentionDays: 1095,
 			status: "active",

@@ -43,7 +43,7 @@ export function CsvFormatGuide({
 				href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsvText)}`}
 				download={sampleFileName}
 			>
-				見本のファイルをダウンロード
+				記入例のファイルをダウンロード
 			</a>
 		</section>
 	);

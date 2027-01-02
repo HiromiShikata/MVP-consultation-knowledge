@@ -16,7 +16,7 @@ describe("reserved tenant slugs at tenant creation", () => {
 			expect(
 				await TenantCreateInputCheck(emptyTenants, {
 					slug,
-					companyName: "勤怠サービス（見本）",
+					companyName: "勤怠サービス",
 				}),
 			).toEqual({ ok: false, reason: "slugReserved" }),
 	);
@@ -24,7 +24,7 @@ describe("reserved tenant slugs at tenant creation", () => {
 		expect(
 			await TenantCreateInputCheck(emptyTenants, {
 				slug: "sample-kintai",
-				companyName: "勤怠サービス（見本）",
+				companyName: "勤怠サービス",
 			}),
 		).toEqual({ ok: true }));
 });

@@ -45,7 +45,7 @@ describe("EvidenceCard provenance", () => {
 		expect(item).not.toBeNull();
 		const text = item?.textContent ?? "";
 		for (const value of [
-			"信頼の目安",
+			"信頼度",
 			"中",
 			"確認者が記録されています",
 			"「申請は月末までです。」",
@@ -79,7 +79,7 @@ describe("EvidenceCard provenance", () => {
 		expect(item).not.toBeNull();
 		const text = item?.textContent ?? "";
 		for (const value of [
-			"信頼の目安",
+			"信頼度",
 			"高",
 			"最新版の公式文書です",
 			"申請規程",

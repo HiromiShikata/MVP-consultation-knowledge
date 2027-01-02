@@ -44,7 +44,7 @@ export default function QuestionAnswerCard({
 					<EvidenceTrust
 						trust={{
 							level: "low",
-							reason: "経験のある担当者に確かめてください",
+							reason: "経験年数が基準以上の担当者への確認を推奨",
 						}}
 					/>
 				</div>

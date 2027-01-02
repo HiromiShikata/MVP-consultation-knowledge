@@ -19,7 +19,7 @@ it("lists position and experience start year as optional user CSV columns", () =
 	expect(container.textContent).toMatch(/経験開始年/);
 	expect(container.textContent).toMatch(/任意/);
 	const link = screen.getByRole("link", {
-		name: "見本のファイルをダウンロード",
+		name: "記入例のファイルをダウンロード",
 	});
 	const sample = decodeURIComponent(link.getAttribute("href") ?? "");
 	expect(sample.split("\n")[0]).toContain("役職");

@@ -7,7 +7,7 @@ const messageByCode: Record<string, string> = {
 	tenantStopped: "このテナントは停止中です",
 	invalidInvitation: "この招待は無効か、期限が切れています",
 	aiDailyLimit:
-		"AI の 1 日の利用上限に達しました。明日あらためてお試しください",
+		"AI の本日の利用量の上限に達しました。1 日の利用量は日本時間の毎日 9:00 にリセットされます。設定や利用状況によっては、その後も AI を利用できない場合があります",
 };
 
 export const apiFailureMessage = (failure: unknown) => {

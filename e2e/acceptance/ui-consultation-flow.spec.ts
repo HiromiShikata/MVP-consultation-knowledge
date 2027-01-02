@@ -69,7 +69,7 @@ test("9.1-2 確認担当が要点と発言を確認できる", async () => {
   await page.getByLabel("要望").fill("白い勤怠設定と季節のCSVデータ", { timeout: 3000 });
   await page.getByRole("textbox", { name: "判断", exact: true }).fill("代替の部材で対応", { timeout: 3000 });
   await page.getByLabel("判断の理由").fill("在庫状況を確認し、代替品も併記するため", { timeout: 3000 });
-  await page.getByLabel("次にすること").fill("見積もりを更新", { timeout: 3000 });
+  await page.getByLabel("次の対応").fill("見積もりを更新", { timeout: 3000 });
   await page.getByRole("button", { name: "保存" }).click({ timeout: 3000 });
   await expect(page.getByText("白い勤怠設定と季節のCSVデータ")).toBeVisible({ timeout: 3000 });
 

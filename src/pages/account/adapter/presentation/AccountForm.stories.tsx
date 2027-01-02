@@ -7,7 +7,7 @@ const meta: Meta<typeof AccountForm> = {
 	args: {
 		name: "山田 花子",
 		email: "hanako@example.com",
-		tenantName: "勤怠サービス（見本）",
+		tenantName: "勤怠サービス",
 		errorMessage: null,
 		busy: false,
 		onSubmit: () => undefined,

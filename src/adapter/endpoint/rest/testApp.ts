@@ -24,7 +24,7 @@ export const password = "example-password";
 export const tenant: Tenant = {
 	id: "tenant-sample-kintai",
 	slug: "sample-kintai",
-	companyName: "勤怠サービス（見本）",
+	companyName: "勤怠サービス",
 	industry: "事務",
 	retentionDays: 1095,
 	status: "active",
@@ -42,7 +42,7 @@ export const otherTenant: Tenant = {
 export const root: Organization = {
 	id: "organization-root",
 	tenantId: tenant.id,
-	name: "勤怠サービス（見本）",
+	name: "勤怠サービス",
 	parentId: null,
 };
 

@@ -24,7 +24,7 @@ export function EvidenceTrust({ trust }: { trust: Trust }) {
 	return (
 		<div className="evidence-trust">
 			<span className={`evidence-badge evidence-badge-${trust.level}`}>
-				信頼の目安 {labels[trust.level]}
+				信頼度 {labels[trust.level]}
 			</span>
 			<span>{trust.reason}</span>
 		</div>
@@ -59,7 +59,7 @@ function EvidenceItem({
 	};
 	const trust = citation.trust ?? {
 		level: "low" as const,
-		reason: "信頼の目安を判定する情報がありません。",
+		reason: "信頼度を判定する情報がありません",
 	};
 	let homepage: string | null = null;
 	if (citation.kind === "referenceDocumentPassage" && citation.url) {

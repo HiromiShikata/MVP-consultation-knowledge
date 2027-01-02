@@ -12,6 +12,7 @@ export type RecordingPanelProps = {
 	captionTextOf: (chunkIndex: number) => string;
 	seekSeconds: number | null;
 	screenSrc: string | null;
+	onPositionChange?: (seconds: number) => void;
 };
 
 const ASSUMED_CHUNK_SECONDS = 60;
@@ -21,6 +22,7 @@ export default function RecordingPanel({
 	captionTextOf,
 	seekSeconds,
 	screenSrc,
+	onPositionChange,
 }: RecordingPanelProps) {
 	const audio = useRef<HTMLAudioElement | null>(null);
 	const [durations, setDurations] = useState<(number | null)[]>(() =>
@@ -40,6 +42,9 @@ export default function RecordingPanel({
 	const totalSeconds = allKnown ? totalSecondsOf(known) : null;
 	const positionSeconds = (starts[chunkIndex] ?? 0) + offsetSeconds;
 	const captionsSrc = `data:text/vtt;charset=utf-8,${encodeURIComponent(captionTextOf(chunkIndex))}`;
+	useEffect(() => {
+		onPositionChange?.(positionSeconds);
+	}, [onPositionChange, positionSeconds]);
 	const progressPercent =
 		totalSeconds === null || totalSeconds === 0
 			? 0

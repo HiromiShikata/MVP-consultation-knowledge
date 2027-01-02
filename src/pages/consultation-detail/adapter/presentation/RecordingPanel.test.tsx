@@ -23,6 +23,28 @@ describe("RecordingPanel", () => {
 		expect(audio?.getAttribute("src")).toBe(audioSrcs[0]);
 	});
 
+	it("reports playback position as audio advances and across chunks", () => {
+		const onPositionChange = vi.fn();
+		const { container } = render(
+			<RecordingPanel
+				audioSrcs={audioSrcs}
+				captionTextOf={() => "WEBVTT"}
+				seekSeconds={null}
+				screenSrc={null}
+				onPositionChange={onPositionChange}
+			/>,
+		);
+		const audio = container.querySelector("audio");
+		if (!audio) throw new Error("audio missing");
+		audio.currentTime = 31;
+		fireEvent.timeUpdate(audio);
+		expect(onPositionChange).toHaveBeenLastCalledWith(31);
+		fireEvent.ended(audio);
+		audio.currentTime = 2;
+		fireEvent.timeUpdate(audio);
+		expect(onPositionChange).toHaveBeenLastCalledWith(62);
+	});
+
 	it("offers one play button and one position slider for the whole recording", () => {
 		render(
 			<RecordingPanel

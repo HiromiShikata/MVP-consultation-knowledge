@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { EMBEDDING_DIMENSIONS } from "./consultationAiModelIds";
 import { FixtureConsultationAi } from "./FixtureConsultationAi";
@@ -17,11 +18,46 @@ describe("FixtureConsultationAi", () => {
 			consultationTitle: "開始時期・勤怠データ移行・価格相談",
 		});
 		if (result.status !== "ok") throw new Error("transcription failed");
+		const { default: sample } = await import("../../../scripts/sample.json");
+		const script = sample.scripts[0];
+		const index = script.timing_ms.findIndex((ms) => ms >= 60000);
 		expect(result.segments[0]).toEqual({
-			startMs: 3200,
-			endMs: 7200,
-			text: "開始はいつごろが現実的でしょう。",
+			startMs: script.timing_ms[index] - 60000,
+			endMs: script.end_timing_ms[index] - 60000,
+			text: script.turns[index].text,
 		});
+	});
+	it("preserves every sample start and end across chunk boundaries", async () => {
+		const { default: sample } = await import("../../../scripts/sample.json");
+		for (const script of sample.scripts) {
+			const segments = [];
+			for (let startMs = 0; startMs < script.duration_ms; startMs += 60000) {
+				const result = await ai.transcribe({
+					window: {
+						sequence: startMs / 60000 + 1,
+						startMs,
+						wav: new Uint8Array(0),
+					},
+					language: "ja",
+					consultationTitle: script.title,
+				});
+				if (result.status !== "ok") throw new Error("transcription failed");
+				segments.push(
+					...result.segments.map((segment) => ({
+						...segment,
+						startMs: segment.startMs + startMs,
+						endMs: segment.endMs + startMs,
+					})),
+				);
+			}
+			expect(segments).toEqual(
+				script.turns.map((turn, index) => ({
+					text: turn.text,
+					startMs: script.timing_ms[index],
+					endMs: script.end_timing_ms[index],
+				})),
+			);
+		}
 	});
 	it("rejects unknown transcript and summary titles", async () => {
 		expect(
@@ -130,5 +166,32 @@ describe("sample content", () => {
 		expect(
 			[...FIXTURE_SUMMARIES.values()].map((item) => item.decisionReasonText),
 		).toEqual(sample.consultation_summaries.map((item) => item.reason));
+	});
+});
+
+describe("fixture texts assembled from scripts/sample.json", () => {
+	it("assembles each consultation summary from the sample entry that shares its script", async () => {
+		const { default: sample } = await import("../../../scripts/sample.json");
+		const { FIXTURE_SUMMARIES } = await import("./fixtureData");
+		expect(FIXTURE_SUMMARIES.size).toBe(sample.scripts.length);
+		for (const script of sample.scripts) {
+			const entry = sample.consultation_summaries.find(
+				(summary) => summary.script === script.id,
+			);
+			expect(FIXTURE_SUMMARIES.get(script.title)).toEqual({
+				desireText: entry?.request,
+				decisionText: entry?.judgment,
+				decisionReasonText: entry?.reason,
+				nextActionText: entry?.next,
+			});
+		}
+	});
+	it("takes every evidence text verbatim from scripts/sample.json", async () => {
+		const { FIXTURE_EVIDENCE_TEXTS } = await import("./fixtureData");
+		const sampleText = readFileSync("scripts/sample.json", "utf8");
+		expect(FIXTURE_EVIDENCE_TEXTS.size).toBe(16);
+		for (const text of FIXTURE_EVIDENCE_TEXTS.values()) {
+			expect(sampleText).toContain(JSON.stringify(text).slice(1, -1));
+		}
 	});
 });

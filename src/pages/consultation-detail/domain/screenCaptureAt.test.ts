@@ -38,10 +38,10 @@ describe("screenCaptureAt", () => {
 			expected: 2,
 		},
 		{
-			name: "a time before every capture falls back to the earliest",
+			name: "a time before every capture shows no screen",
 			captures: [{ sequence: 1, offsetMs: 30_000, url: "/capture/1" }],
 			timeMs: 4_000,
-			expected: 1,
+			expected: null,
 		},
 		{
 			name: "captures given out of order still pick by offset",
