@@ -21,7 +21,7 @@ binding = "AI"
 [vars]
 AI_MODE = "workersAi"
 NODE_ENV = "production"
-AI_DAILY_NEURON_LIMIT = "0"
+AI_DAILY_NEURON_LIMIT = "9000"
 
 [[r2_buckets]]
 binding = "OBJECTS"

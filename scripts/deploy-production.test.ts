@@ -13,7 +13,7 @@ const PRODUCTION_TEXT = [
 	'database_name = "mvp-consultation-knowledge-apac"',
 	'database_id = "replace-with-d1-database-id"',
 	"[vars]",
-	'AI_DAILY_NEURON_LIMIT = "0"',
+	'AI_DAILY_NEURON_LIMIT = "9000"',
 	"",
 ].join("\n");
 
@@ -59,7 +59,7 @@ describe("deploy:production", () => {
 				text: expect.stringContaining('database_id = "real-id"'),
 			},
 		]);
-		expect(h.written[0].text).toContain('AI_DAILY_NEURON_LIMIT = "0"');
+		expect(h.written[0].text).toContain('AI_DAILY_NEURON_LIMIT = "9000"');
 	});
 
 	it("does not deploy when the migration fails", () => {
