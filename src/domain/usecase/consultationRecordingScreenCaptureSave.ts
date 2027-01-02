@@ -40,8 +40,9 @@ export const screenCaptureObjectKey = (
 	consultationId: string,
 	recordingId: string,
 	sequence: number,
+	attemptId: string,
 ) =>
-	`tenants/${tenantId}/consultations/${consultationId}/recordings/${recordingId}/screen/${sequence}.jpg`;
+	`tenants/${tenantId}/consultations/${consultationId}/recordings/${recordingId}/screen/${sequence}-${attemptId}.jpg`;
 
 export async function saveConsultationScreenCapture(
 	ports: ConsultationRecordingPorts,
@@ -106,6 +107,7 @@ export async function saveConsultationScreenCapture(
 		consultation.id,
 		recording.id,
 		input.sequence,
+		crypto.randomUUID(),
 	);
 	await ports.objects.put(objectKey, input.bytes, "image/jpeg");
 	const inserted = await ports.screenCaptures.insertWithinLimits(
@@ -119,6 +121,7 @@ export async function saveConsultationScreenCapture(
 		SCREEN_CAPTURE_LIMITS,
 	);
 	if (!inserted) {
+		await ports.objects.delete(objectKey);
 		const taken = await ports.screenCaptures.find(recording.id, input.sequence);
 		return taken
 			? { status: "chunkConflict" }

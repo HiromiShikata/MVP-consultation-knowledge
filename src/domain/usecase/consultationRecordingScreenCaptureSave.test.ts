@@ -69,8 +69,9 @@ describe("saveConsultationScreenCapture", () => {
 				sequence: 1,
 				offsetMs: 4000,
 				byteSize: JPEG.byteLength,
-				objectKey:
-					"tenants/tenant-a/consultations/consultation-1/recordings/recording-1/screen/1.jpg",
+				objectKey: expect.stringMatching(
+					/^tenants\/tenant-a\/consultations\/consultation-1\/recordings\/recording-1\/screen\/1-[0-9a-f-]+\.jpg$/,
+				),
 			},
 		]);
 	});
@@ -91,6 +92,42 @@ describe("saveConsultationScreenCapture", () => {
 		expect(
 			(await save(state, input({ bytes: new Uint8Array([9, 9]) }))).status,
 		).toBe("chunkConflict");
+	});
+
+	it("keeps the accepted bytes when two saves race on one sequence", async () => {
+		const state = setup();
+		const ports = recordingPortsOf(state);
+		let raced = false;
+		const racingPorts = {
+			...ports,
+			objects: {
+				...ports.objects,
+				put: async (key: string, bytes: Uint8Array, contentType: string) => {
+					if (!raced) {
+						raced = true;
+						await saveConsultationScreenCapture(
+							ports,
+							fixedClock,
+							callerAllowingAll,
+							input({ bytes: new Uint8Array([9, 9]) }),
+						);
+					}
+					await ports.objects.put(key, bytes, contentType);
+				},
+			},
+		};
+		const loser = await saveConsultationScreenCapture(
+			racingPorts,
+			fixedClock,
+			callerAllowingAll,
+			input(),
+		);
+		expect(loser.status).toBe("chunkConflict");
+		expect(state.screenCaptures).toHaveLength(1);
+		const [accepted] = state.screenCaptures;
+		expect(state.objects.get(accepted.objectKey)).toEqual(
+			new Uint8Array([9, 9]),
+		);
 	});
 
 	it("returns chunkConflict for the same sequence at a different offset", async () => {
