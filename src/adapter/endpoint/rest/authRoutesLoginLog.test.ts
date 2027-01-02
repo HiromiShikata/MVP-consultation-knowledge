@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { RateLimitBinding } from "./loginRateLimit";
 import { makeApp, ownerUser, password, tenant } from "./testApp";
 
@@ -42,6 +42,16 @@ const loginAndCaptureLogs = async (
 };
 
 describe("POST /api/login failure logging", () => {
+	beforeAll(async () => {
+		const app = makeApp({
+			loginRateLimits: {
+				loginIp: bindingWith(true),
+				loginIpUser: bindingWith(true),
+			},
+		});
+		await app.request(loginRequest(ownerUser.email, wrongPassword));
+	}, 30000);
+
 	it.each([
 		{
 			name: "a wrong password for an existing user logs one loginFailed line with the user and tenant IDs",
