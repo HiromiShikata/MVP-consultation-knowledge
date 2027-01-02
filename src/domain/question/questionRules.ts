@@ -3,7 +3,7 @@ import { passageTimeLabel } from "../consultation/passageTimeLabel";
 export const QUESTION_TEXT_MAX_LENGTH = 300;
 export const ANSWER_PREVIEW_LENGTH = 60;
 export const EVIDENCE_MIN_SCORE = 0.3;
-export const EVIDENCE_MAX_COUNT = 16;
+export const EVIDENCE_MAX_COUNT = 40;
 
 export function parseQuestionText(value: unknown): string | null {
 	if (typeof value !== "string") return null;

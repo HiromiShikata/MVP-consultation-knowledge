@@ -95,6 +95,7 @@ describe("request and response mapping", () => {
 				{ role: "user", content: "usr" },
 			],
 			max_completion_tokens: 100,
+			chat_template_kwargs: { enable_thinking: false },
 		});
 	});
 
@@ -288,9 +289,11 @@ describe("WorkersAiConsultationAi", () => {
 		expect(calls[0]?.model).toBe("@cf/google/gemma-4-26b-a4b-it");
 		const input = calls[0]?.input ?? {};
 		expect(Object.keys(input).sort()).toEqual([
+			"chat_template_kwargs",
 			"max_completion_tokens",
 			"messages",
 		]);
+		expect(input.chat_template_kwargs).toEqual({ enable_thinking: false });
 		expect(typeof input.max_completion_tokens).toBe("number");
 		expect(Array.isArray(input.messages)).toBe(true);
 		for (const message of input.messages as {
@@ -336,6 +339,82 @@ describe("WorkersAiConsultationAi", () => {
 				{ passageId: "p1", startChar: 4, endChar: 6, kind: "personName" },
 			],
 		});
+	});
+
+	it("reads an unanswerable answer with null citations as no citations", async () => {
+		const { ai } = createAi(async () => ({
+			choices: [
+				{
+					message: {
+						content:
+							'{"answerable":false,"answerText":null,"citedEvidenceIds":null,"conflictingEvidenceIds":null}',
+					},
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "ok",
+			answerable: false,
+			answerText: null,
+			citedEvidenceIds: [],
+			conflictingEvidenceIds: [],
+		});
+	});
+
+	it("still fails an answerable answer whose citations are null", async () => {
+		const { ai } = createAi(async () => ({
+			choices: [
+				{
+					message: {
+						content:
+							'{"answerable":true,"answerText":"x","citedEvidenceIds":null}',
+					},
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "failed",
+			reason: "unavailable",
+		});
+	});
+
+	it("fails the answer when the reply stopped at the token limit with null content", async () => {
+		const { ai, logged } = createAi(async () => ({
+			choices: [
+				{
+					finish_reason: "length",
+					message: { content: null, reasoning: "考え中" },
+				},
+			],
+		}));
+		await expect(ai.answer({ question: "q", evidence: [] })).resolves.toEqual({
+			status: "failed",
+			reason: "unavailable",
+		});
+		expect(logged).toEqual(["workersAi answer returned an unexpected shape"]);
+	});
+
+	it("tells the answer model to conclude from the stated terms and to cite every used evidence", async () => {
+		const sent: { messages: { role: string; content: string }[] }[] = [];
+		const { ai } = createAi(async (_model, input) => {
+			sent.push(input as never);
+			return {
+				choices: [
+					{
+						message: {
+							content:
+								'{"answerable":false,"answerText":null,"citedEvidenceIds":[]}',
+						},
+					},
+				],
+			};
+		});
+		await ai.answer({ question: "q", evidence: [] });
+		const system = sent[0]?.messages[0]?.content ?? "";
+		expect(system).toContain(
+			"質問に関係する根拠が一つもないときだけ answerable を false にする。",
+		);
+		expect(system).toContain("ないときは空の配列にする。");
 	});
 
 	it("fails the answer when the JSON lacks the answerable flag", async () => {
@@ -465,6 +544,10 @@ describe("WorkersAiConsultationAi.summarize instructions", () => {
 		{
 			name: "adds nothing that was not said in the conversation",
 			phrase: "発言にないことは書かない",
+		},
+		{
+			name: "keeps the stated reasons with their numbers and conditions",
+			phrase: "根拠になった数字や条件とともに書く",
 		},
 	])("tells the model to $name", async ({ phrase }) => {
 		const sent: unknown[] = [];
