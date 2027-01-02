@@ -28,7 +28,11 @@ const createDatabase = () => {
 	return database;
 };
 
-const seedTenant = (database: DatabaseSync, tenantId: string) => {
+const seedTenant = (
+	database: DatabaseSync,
+	tenantId: string,
+	contract: { status: "ended" | "active" },
+) => {
 	database
 		.prepare(
 			"INSERT INTO tenants (id, company_name, slug, created_at) VALUES (?, ?, ?, '2026-01-01T00:00:00.000Z')",
@@ -36,9 +40,15 @@ const seedTenant = (database: DatabaseSync, tenantId: string) => {
 		.run(tenantId, tenantId, tenantId);
 	database
 		.prepare(
-			"INSERT INTO tenant_contracts (tenant_id, plan_id, status, deletion_scheduled_at_iso, revision) VALUES (?, 'standard', 'ended', ?, 0)",
+			"INSERT INTO tenant_contracts (tenant_id, plan_id, status, deletion_scheduled_at_iso, revision) VALUES (?, 'standard', ?, ?, 0)",
 		)
-		.run(tenantId, deletionScheduledAtIsoOf(ENDED_AT_ISO));
+		.run(
+			tenantId,
+			contract.status,
+			contract.status === "ended"
+				? deletionScheduledAtIsoOf(ENDED_AT_ISO)
+				: null,
+		);
 	database
 		.prepare(
 			"INSERT INTO organizations (id, tenant_id, name) VALUES (?, ?, 'org')",
@@ -89,8 +99,8 @@ const seedTenant = (database: DatabaseSync, tenantId: string) => {
 
 const seedDatabase = () => {
 	const database = createDatabase();
-	seedTenant(database, "tenant-a");
-	seedTenant(database, "tenant-b");
+	seedTenant(database, "tenant-a", { status: "ended" });
+	seedTenant(database, "tenant-b", { status: "active" });
 	return database;
 };
 
