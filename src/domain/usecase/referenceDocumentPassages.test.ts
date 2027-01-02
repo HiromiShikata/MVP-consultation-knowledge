@@ -9,7 +9,7 @@ const sentences = (count: number, length: number) =>
 
 describe("splitReferenceDocumentText long input", () => {
 	it("splits a 1,000,000-character paragraph within the time budget without losing characters", () => {
-		const input = "あ".repeat(999_999) + "。";
+		const input = `${"あ".repeat(999_999)}。`;
 		const started = performance.now();
 		const passages = splitReferenceDocumentText(input);
 		const elapsedMilliseconds = performance.now() - started;
