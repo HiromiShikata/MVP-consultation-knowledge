@@ -75,8 +75,11 @@ const paidExtraWith = async (options: {
 		audit: { ...paid.audit, tenantData },
 		operatorErrors: { ...paid.operatorErrors, states, mailSender },
 		attemptLimits: {
-			reserve: async () => ({ allowed: true }),
-			clear: async () => undefined,
+			reserve: async () => ({
+				allowed: true as const,
+				windowStartIso: "1970-01-01T00:00:00.000Z",
+			}),
+			release: async () => undefined,
 			deleteWindowsStartedBefore: async () => undefined,
 		},
 	};

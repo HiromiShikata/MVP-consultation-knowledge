@@ -461,7 +461,7 @@ describe("login failure limit per email address and client IP", () => {
 		);
 	});
 
-	it("a successful login clears the failure count of the same email and IP pair", async () => {
+	it("a successful login is not counted as a failure and does not reset the failures before it", async () => {
 		const flow = await createFlow();
 		await flow.signUpTenant({
 			tenantId: "tenant-c2",
@@ -471,20 +471,46 @@ describe("login failure limit per email address and client IP", () => {
 		const app = flow.createApp(true);
 
 		for (let attempt = 0; attempt < 9; attempt++)
-			await login(app, OWNER_EMAIL, "wrong-password", IP_A);
+			expect(
+				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
+			).toBe(401);
 		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
+		expect((await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status).toBe(
+			401,
+		);
+		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(429);
+	});
+
+	it("the block lasts 15 minutes from the 10th failure, not from the first one", async () => {
+		const flow = await createFlow();
+		await flow.signUpTenant({
+			tenantId: "tenant-c5",
+			userId: "user-c5",
+			email: OWNER_EMAIL,
+		});
+		const app = flow.createApp(true);
+		const firstFailureMs = Date.parse(flow.clock.nowIso());
+		const minuteMs = 60 * 1000;
 
 		for (let attempt = 0; attempt < 9; attempt++)
 			expect(
 				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
 			).toBe(401);
-		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
+		flow.setNowIso(new Date(firstFailureMs + 14 * minuteMs).toISOString());
+		expect((await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status).toBe(
+			401,
+		);
 
-		for (let attempt = 0; attempt < 10; attempt++)
-			expect(
-				(await login(app, OWNER_EMAIL, "wrong-password", IP_A)).status,
-			).toBe(401);
-		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(429);
+		flow.setNowIso(new Date(firstFailureMs + 15 * minuteMs).toISOString());
+		const blocked = await login(app, OWNER_EMAIL, PASSWORD, IP_A);
+		expect(blocked.status).toBe(429);
+		expect(blocked.headers.get("retry-after")).toBe("840");
+		expect(((await blocked.json()) as { retryAt: string }).retryAt).toBe(
+			new Date(firstFailureMs + 29 * minuteMs).toISOString(),
+		);
+
+		flow.setNowIso(new Date(firstFailureMs + 29 * minuteMs).toISOString());
+		expect((await login(app, OWNER_EMAIL, PASSWORD, IP_A)).status).toBe(200);
 	});
 
 	it("failures from one client IP do not block a correct login from another IP for the same email", async () => {

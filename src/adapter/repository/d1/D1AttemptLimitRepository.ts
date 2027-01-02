@@ -13,6 +13,7 @@ export class D1AttemptLimitRepository implements AttemptLimitRepository {
 		nowIso: string;
 		windowMs: number;
 		limit: number;
+		restartWindowAtLimit: boolean;
 	}): Promise<AttemptLimitReservation> {
 		const cutoffIso = new Date(
 			Date.parse(input.nowIso) - input.windowMs,
@@ -24,25 +25,29 @@ export class D1AttemptLimitRepository implements AttemptLimitRepository {
 			ON CONFLICT (scope, key_hash) DO UPDATE SET
 				window_start_iso = CASE
 					WHEN attempt_limit_windows.window_start_iso <= ? THEN excluded.window_start_iso
+					WHEN ? = 1 AND attempt_limit_windows.attempt_count + 1 = ? THEN excluded.window_start_iso
 					ELSE attempt_limit_windows.window_start_iso END,
 				attempt_count = CASE
 					WHEN attempt_limit_windows.window_start_iso <= ? THEN 1
 					ELSE attempt_limit_windows.attempt_count + 1 END
 			WHERE attempt_limit_windows.window_start_iso <= ?
 				OR attempt_limit_windows.attempt_count < ?
-			RETURNING attempt_count
+			RETURNING window_start_iso
 		`)
 			.bind(
 				input.scope,
 				input.keyHash,
 				input.nowIso,
 				cutoffIso,
+				input.restartWindowAtLimit ? 1 : 0,
+				input.limit,
 				cutoffIso,
 				cutoffIso,
 				input.limit,
 			)
-			.first<{ attempt_count: number }>();
-		if (reserved !== null) return { allowed: true };
+			.first<{ window_start_iso: string }>();
+		if (reserved !== null)
+			return { allowed: true, windowStartIso: reserved.window_start_iso };
 		const current = await this.db
 			.prepare(
 				"SELECT window_start_iso FROM attempt_limit_windows WHERE scope = ? AND key_hash = ?",
@@ -55,12 +60,17 @@ export class D1AttemptLimitRepository implements AttemptLimitRepository {
 		};
 	}
 
-	async clear(input: { scope: string; keyHash: string }): Promise<void> {
+	async release(input: {
+		scope: string;
+		keyHash: string;
+		windowStartIso: string;
+	}): Promise<void> {
 		await this.db
-			.prepare(
-				"DELETE FROM attempt_limit_windows WHERE scope = ? AND key_hash = ?",
-			)
-			.bind(input.scope, input.keyHash)
+			.prepare(`
+			UPDATE attempt_limit_windows SET attempt_count = attempt_count - 1
+			WHERE scope = ? AND key_hash = ? AND window_start_iso = ? AND attempt_count > 0
+		`)
+			.bind(input.scope, input.keyHash, input.windowStartIso)
 			.run();
 	}
 

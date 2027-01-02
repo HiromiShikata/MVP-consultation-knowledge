@@ -4,7 +4,7 @@ import { UserLogout } from "../../../domain/usecase/UserLogout";
 import { TenantAuditLogRecord } from "../../../domain/usecase/TenantAuditLogRecord";
 import { createAuth, errorResponse, readCookieToken, readJson } from "./auth";
 import {
-	AttemptLimitClear,
+	AttemptLimitRelease,
 	AttemptLimitReserve,
 	LOGIN_ATTEMPT_POLICY,
 	type AttemptLimitDeps,
@@ -35,14 +35,15 @@ export function createAuthRoutes(
 				.toLowerCase(),
 			clientIpOf(context),
 		];
-		if (deps.attemptLimit) {
-			const decision = await AttemptLimitReserve(
-				deps.attemptLimit,
-				LOGIN_ATTEMPT_POLICY,
-				attemptKeyParts,
-			);
-			if (!decision.ok) return attemptLimitResponse(context, decision);
-		}
+		const attemptDecision = deps.attemptLimit
+			? await AttemptLimitReserve(
+					deps.attemptLimit,
+					LOGIN_ATTEMPT_POLICY,
+					attemptKeyParts,
+				)
+			: null;
+		if (attemptDecision && !attemptDecision.ok)
+			return attemptLimitResponse(context, attemptDecision);
 		const result = await UserLogin(
 			{
 				users: deps.users,
@@ -68,11 +69,12 @@ export function createAuthRoutes(
 			},
 		);
 		if (!result.ok) return errorResponse(context, result.reason);
-		if (deps.attemptLimit)
-			await AttemptLimitClear(
+		if (deps.attemptLimit && attemptDecision?.ok)
+			await AttemptLimitRelease(
 				deps.attemptLimit,
 				LOGIN_ATTEMPT_POLICY,
 				attemptKeyParts,
+				attemptDecision.windowStartIso,
 			);
 		if ("challengeToken" in result)
 			return context.json({

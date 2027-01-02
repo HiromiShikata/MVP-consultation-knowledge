@@ -5,18 +5,21 @@ export type AttemptLimitPolicy = {
 	scope: string;
 	limit: number;
 	windowMs: number;
+	restartWindowAtLimit: boolean;
 };
 
 export const LOGIN_ATTEMPT_POLICY: AttemptLimitPolicy = {
 	scope: "login",
-	limit: 5,
+	limit: 10,
 	windowMs: 15 * 60 * 1000,
+	restartWindowAtLimit: true,
 };
 
 export const MAIL_SEND_POLICY: AttemptLimitPolicy = {
 	scope: "mail",
 	limit: 10,
 	windowMs: 60 * 60 * 1000,
+	restartWindowAtLimit: false,
 };
 
 export type AttemptLimitDeps = {
@@ -26,7 +29,8 @@ export type AttemptLimitDeps = {
 };
 
 export type AttemptLimitDecision =
-	{ ok: true } | { ok: false; retryAfterSeconds: number; retryAtIso: string };
+	| { ok: true; windowStartIso: string }
+	| { ok: false; retryAfterSeconds: number; retryAtIso: string };
 
 const keyHashOf = (
 	deps: AttemptLimitDeps,
@@ -46,8 +50,10 @@ export async function AttemptLimitReserve(
 		nowIso,
 		windowMs: policy.windowMs,
 		limit: policy.limit,
+		restartWindowAtLimit: policy.restartWindowAtLimit,
 	});
-	if (reservation.allowed) return { ok: true };
+	if (reservation.allowed)
+		return { ok: true, windowStartIso: reservation.windowStartIso };
 	const windowEndMs = Date.parse(reservation.windowStartIso) + policy.windowMs;
 	const retryAfterSeconds = Math.max(
 		1,
@@ -62,14 +68,16 @@ export async function AttemptLimitReserve(
 	};
 }
 
-export async function AttemptLimitClear(
+export async function AttemptLimitRelease(
 	deps: AttemptLimitDeps,
 	policy: AttemptLimitPolicy,
 	keyParts: string[],
+	windowStartIso: string,
 ): Promise<void> {
-	await deps.repository.clear({
+	await deps.repository.release({
 		scope: policy.scope,
 		keyHash: await keyHashOf(deps, policy, keyParts),
+		windowStartIso,
 	});
 }
 

@@ -1,5 +1,6 @@
 export type AttemptLimitReservation =
-	{ allowed: true } | { allowed: false; windowStartIso: string };
+	| { allowed: true; windowStartIso: string }
+	| { allowed: false; windowStartIso: string };
 
 export interface AttemptLimitRepository {
 	/**
@@ -13,8 +14,13 @@ export interface AttemptLimitRepository {
 		nowIso: string;
 		windowMs: number;
 		limit: number;
+		restartWindowAtLimit: boolean;
 	}): Promise<AttemptLimitReservation>;
-	clear(input: { scope: string; keyHash: string }): Promise<void>;
+	release(input: {
+		scope: string;
+		keyHash: string;
+		windowStartIso: string;
+	}): Promise<void>;
 	/** Removes windows that started before cutoffIso. */
 	deleteWindowsStartedBefore(cutoffIso: string): Promise<void>;
 }
