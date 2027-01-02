@@ -24,6 +24,7 @@ function openDatabase() {
 	sqlite.exec(migration("0002_consultation.sql"));
 	sqlite.exec(migration("0004_user_last_login.sql"));
 	sqlite.exec(migration("0005_evidence_provenance.sql"));
+	sqlite.exec(migration("0010_invitation_revocation.sql"));
 	return createNodeSqliteDatabase(sqlite);
 }
 
