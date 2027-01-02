@@ -8,6 +8,7 @@ import {
 import {
 	isTenantDataExportDownloadable,
 	type TenantDataExport,
+	type TenantDataExportPart,
 } from "../../../domain/entity/TenantDataExport";
 import type {
 	Clock,
@@ -17,11 +18,8 @@ import type { TenantAuditLogRepository } from "../../../domain/usecase/adapter-i
 import type { TenantContractRepository } from "../../../domain/usecase/adapter-interface/repository/TenantContractRepository";
 import type { TenantDataExportRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataExportRepository";
 import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
-import {
-	type TenantDataExportFileEntry,
-	TenantDataExportRequest,
-	tenantDataExportFilesKeyOf,
-} from "../../../domain/usecase/TenantDataExportRequest";
+import { TenantDataExportRequest } from "../../../domain/usecase/TenantDataExportRequest";
+import { TenantDataExportStep } from "../../../domain/usecase/TenantDataExportAdvance";
 
 export type TenantDataExportAuthorization =
 	| { status: "ok"; userId: string; tenantId: string }
@@ -38,6 +36,8 @@ export type TenantDataExportRoutesDeps = {
 	newId: () => string;
 	/** Must accept only a signed-in user who holds exportTenantData. */
 	authorize: (context: Context) => Promise<TenantDataExportAuthorization>;
+	/** Called once when an export is marked failed. */
+	notifyFailure?: (error: Error, dataExport: TenantDataExport) => Promise<void>;
 };
 
 const exportSummaryJson = (dataExport: TenantDataExport) => ({
@@ -47,6 +47,53 @@ const exportSummaryJson = (dataExport: TenantDataExport) => ({
 	requestedAtIso: dataExport.requestedAtIso,
 	expiresAtIso: dataExport.expiresAtIso,
 });
+
+type TenantDataExportFileEntry = {
+	key: string;
+	name: string;
+	sizeBytes: number | null;
+};
+
+/** Concatenates stored objects in order, one object at a time, so the body never sits in memory whole. */
+const concatenatedStream = (
+	keys: string[],
+	objectStorage: ObjectStorage,
+): ReadableStream<Uint8Array> => {
+	let next = 0;
+	let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+	return new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			for (;;) {
+				if (reader === null) {
+					if (next >= keys.length) {
+						controller.close();
+						return;
+					}
+					const key = keys[next];
+					next += 1;
+					const object =
+						key === undefined ? null : await objectStorage.get(key, null);
+					if (object === null) {
+						controller.error(new Error("export part is missing"));
+						return;
+					}
+					reader =
+						object.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+				}
+				const chunk = await reader.read();
+				if (chunk.done) {
+					reader = null;
+					continue;
+				}
+				controller.enqueue(chunk.value);
+				return;
+			}
+		},
+		async cancel() {
+			await reader?.cancel();
+		},
+	});
+};
 
 const isFileEntry = (value: unknown): value is TenantDataExportFileEntry =>
 	typeof value === "object" &&
@@ -122,14 +169,63 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 				? context.json({ error: { code: "exportNotReady" } }, 409)
 				: context.json({ error: { code: "exportExpired" } }, 410);
 
+	const advanceOnce = (dataExport: TenantDataExport) =>
+		TenantDataExportStep(
+			{
+				tenantData: deps.tenantData,
+				dataExports: deps.dataExports,
+				objectStorage: deps.objectStorage,
+				clock: deps.clock,
+				notifyFailure: deps.notifyFailure,
+			},
+			dataExport,
+		);
+
+	/** Runs one step after the response is sent. Without an execution context, the scheduled drain continues the export. */
+	const inBackground = (context: Context, work: () => Promise<unknown>) => {
+		let executionContext: { waitUntil(promise: Promise<unknown>): void };
+		try {
+			executionContext = context.executionCtx;
+		} catch {
+			return;
+		}
+		executionContext.waitUntil(
+			work().catch((error: unknown) => {
+				console.error("tenant data export step failed", error);
+			}),
+		);
+	};
+
+	const readManifestPage = async (
+		part: TenantDataExportPart,
+	): Promise<TenantDataExportFileEntry[] | null> => {
+		const object = await deps.objectStorage.get(part.objectKey, null);
+		if (object === null) return null;
+		const parsed: unknown = await new Response(object.body).json();
+		return Array.isArray(parsed) && parsed.every(isFileEntry) ? parsed : null;
+	};
+
+	/** Reads every manifest page of an export, in order. */
+	const allManifestEntries = async (
+		dataExport: TenantDataExport,
+	): Promise<{ index: number; entry: TenantDataExportFileEntry }[] | null> => {
+		const parts = await deps.dataExports.listParts(dataExport.id, "manifest");
+		const items: { index: number; entry: TenantDataExportFileEntry }[] = [];
+		for (const part of parts) {
+			const entries = await readManifestPage(part);
+			if (entries === null) return null;
+			for (const [offset, entry] of entries.entries())
+				items.push({ index: part.firstItem + offset, entry });
+		}
+		return items;
+	};
+
 	routes.post("/tenant/data-exports", async (context) => {
 		const guarded = await guard(context);
 		if ("response" in guarded) return guarded.response;
 		const dataExport = await TenantDataExportRequest(
 			{
-				tenantData: deps.tenantData,
 				dataExports: deps.dataExports,
-				objectStorage: deps.objectStorage,
 				clock: deps.clock,
 				newId: deps.newId,
 			},
@@ -144,6 +240,7 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 				targetId: dataExport.id,
 			}),
 		);
+		inBackground(context, () => advanceOnce(dataExport));
 		return context.json(exportSummaryJson(dataExport), 201);
 	});
 
@@ -163,21 +260,24 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			deps.clock.nowIso(),
 		);
 		if (typeof dataExport === "string") return refuse(context, dataExport);
-		const object = await deps.objectStorage.get(
-			dataExport.objectKey ?? "",
-			null,
-		);
-		if (object === null) return errorResponse(context, "notFound", 404);
+		const bodyParts = await deps.dataExports.listParts(dataExport.id, "body");
+		if (bodyParts.length === 0) return errorResponse(context, "notFound", 404);
 		await recordDownload(context, guarded.who, dataExport.id);
-		return new Response(object.body, {
-			headers: {
-				"content-type": object.contentType,
-				"content-disposition": `attachment; filename="tenant-data-export-${dataExport.id}.json"`,
+		return new Response(
+			concatenatedStream(
+				bodyParts.map((part) => part.objectKey),
+				deps.objectStorage,
+			),
+			{
+				headers: {
+					"content-type": "application/json",
+					"content-disposition": `attachment; filename="tenant-data-export-${dataExport.id}.json"`,
+				},
 			},
-		});
+		);
 	});
 
-	/** Lists the stored files of one export by index, with each file's name and size. The files are not loaded here. */
+	/** Lists the stored files of one export by index, with each file's name and size. Only the small manifest pages are read. */
 	routes.get("/tenant/data-exports/:id/files", async (context) => {
 		const guarded = await guard(context);
 		if ("response" in guarded) return guarded.response;
@@ -187,10 +287,10 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			deps.clock.nowIso(),
 		);
 		if (typeof dataExport === "string") return refuse(context, dataExport);
-		const entries = await readFileManifest(dataExport);
-		if (entries === null) return errorResponse(context, "notFound", 404);
+		const items = await allManifestEntries(dataExport);
+		if (items === null) return errorResponse(context, "notFound", 404);
 		return context.json({
-			items: entries.map(({ name, sizeBytes }, index) => ({
+			items: items.map(({ index, entry: { name, sizeBytes } }) => ({
 				index,
 				name,
 				sizeBytes,
@@ -210,8 +310,17 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			deps.clock.nowIso(),
 		);
 		if (typeof dataExport === "string") return refuse(context, dataExport);
-		const entries = await readFileManifest(dataExport);
-		const entry = entries?.[Number(index)];
+		const position = Number(index);
+		const part = (
+			await deps.dataExports.listParts(dataExport.id, "manifest")
+		).find(
+			(candidate) =>
+				position >= candidate.firstItem &&
+				position < candidate.firstItem + candidate.itemCount,
+		);
+		if (part === undefined) return errorResponse(context, "notFound", 404);
+		const entries = await readManifestPage(part);
+		const entry = entries?.[position - part.firstItem];
 		if (entry === undefined) return errorResponse(context, "notFound", 404);
 		const object = await deps.objectStorage.get(entry.key, null);
 		if (object === null) return errorResponse(context, "notFound", 404);
@@ -223,20 +332,6 @@ export function createTenantDataExportRoutes(deps: TenantDataExportRoutesDeps) {
 			},
 		});
 	});
-
-	/** Reads only the manifest of file entries, which is small, not the export body. */
-	const readFileManifest = async (
-		dataExport: TenantDataExport,
-	): Promise<TenantDataExportFileEntry[] | null> => {
-		if (dataExport.objectKey === null) return null;
-		const manifest = await deps.objectStorage.get(
-			tenantDataExportFilesKeyOf(dataExport.objectKey),
-			null,
-		);
-		if (manifest === null) return null;
-		const parsed: unknown = await new Response(manifest.body).json();
-		return Array.isArray(parsed) && parsed.every(isFileEntry) ? parsed : null;
-	};
 
 	return routes;
 }

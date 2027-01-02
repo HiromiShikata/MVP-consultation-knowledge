@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import type { TenantDataExport } from "../../../domain/entity/TenantDataExport";
+import type { Clock } from "../../../domain/usecase/adapter-interface/repository";
 import type { TenantMonthlyUsageGate } from "../../../domain/usecase/tenantMonthlyUsageLimit";
 import { OperatorErrorNotify } from "../../../domain/usecase/OperatorErrorNotify";
 import { TenantContractStart } from "../../../domain/usecase/TenantContractStart";
@@ -13,7 +15,11 @@ import { createIdentityProviderRoutes } from "./identityProviderRoutes";
 import { createOperatorErrorHandler } from "./operatorErrorHandler";
 import { createPlanRoutes } from "./planRoutes";
 import { operatorProviderFailureReporter } from "./providerFailure";
-import { paidDepsOf, type KnowledgeExtraDeps } from "./featureDeps";
+import {
+	type KnowledgeExtraDeps,
+	type KnowledgePaidDeps,
+	paidDepsOf,
+} from "./featureDeps";
 import type { KnowledgeDeps } from "./restTypes";
 import { createSignUpRoutes } from "./signUpRoutes";
 import { createSsoRoutes } from "./ssoRoutes";
@@ -22,6 +28,19 @@ import { createTenantDataExportRoutes } from "./tenantDataExportRoutes";
 import { createTenantUsageRoutes } from "./tenantUsageRoutes";
 import { createTermsDocumentRoutes } from "./termsDocumentRoutes";
 import { createUserLoginTwoFactorRoutes } from "./userLoginTwoFactorRoutes";
+
+/** Tells the operator once that a data export failed repeatedly. */
+export const tenantDataExportFailureNotifier =
+	(operatorErrors: KnowledgePaidDeps["operatorErrors"], clock: Clock) =>
+	(error: Error, dataExport: TenantDataExport) =>
+		OperatorErrorNotify(operatorErrors, {
+			method: "JOB",
+			routePath: "tenant-data-export",
+			status: 500,
+			error,
+			occurredAtIso: clock.nowIso(),
+			detail: `export ${dataExport.id}`,
+		});
 
 export function tenantUsageGateOf(
 	extra: KnowledgeExtraDeps | undefined,
@@ -292,6 +311,10 @@ export function mountFeatureRoutes(
 			objectStorage: paid.audit.objectStorage,
 			clock: deps.clock,
 			newId: paid.audit.newId,
+			notifyFailure: tenantDataExportFailureNotifier(
+				paid.operatorErrors,
+				deps.clock,
+			),
 			authorize: async (context) => {
 				const current = await auth.authenticate(context);
 				if (!current) return { status: "unauthenticated" };

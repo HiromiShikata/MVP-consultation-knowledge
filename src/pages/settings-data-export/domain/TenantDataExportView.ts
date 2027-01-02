@@ -1,18 +1,20 @@
 export type TenantDataExportItem = {
 	id: string;
-	status: "ready" | "failed";
+	status: "preparing" | "ready" | "failed";
 	requestedByUserId: string;
 	requestedAtIso: string;
 	expiresAtIso: string | null;
 };
 
-export type TenantDataExportState = "ready" | "expired" | "failed";
+export type TenantDataExportState =
+	"preparing" | "ready" | "expired" | "failed";
 
 export const dataExportStateOf = (
 	item: TenantDataExportItem,
 	nowIso: string,
 ): TenantDataExportState => {
 	if (item.status === "failed") return "failed";
+	if (item.status === "preparing") return "preparing";
 	if (
 		item.expiresAtIso !== null &&
 		Date.parse(nowIso) >= Date.parse(item.expiresAtIso)

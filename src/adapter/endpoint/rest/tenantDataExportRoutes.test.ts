@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import type { TenantContract } from "../../../domain/entity/TenantContract";
+import type { TenantDataExport } from "../../../domain/entity/TenantDataExport";
+import { TenantDataExportStep } from "../../../domain/usecase/TenantDataExportAdvance";
 import {
 	asObjectStorage,
 	InMemoryObjectStorage,
@@ -59,17 +61,23 @@ const setup = (authorization: TenantDataExportAuthorization) => {
 			{ id: "c-b", tenant_id: "tenant-b", title: "PASSAGE-B" },
 		],
 		consultation_recordings: [
+			{ id: "rec-a", tenant_id: "tenant-a", object_key: "r-a.webm" },
+			{ id: "rec-b", tenant_id: "tenant-b", object_key: "r-b.webm" },
+		],
+		consultation_recording_chunks: [
 			{
-				id: "rec-a",
+				recording_id: "rec-a",
+				sequence: 1,
 				tenant_id: "tenant-a",
 				object_key: "r-a.webm",
-				thumbnail_key: null,
+				byte_size: 7,
 			},
 			{
-				id: "rec-b",
+				recording_id: "rec-b",
+				sequence: 1,
 				tenant_id: "tenant-b",
 				object_key: "r-b.webm",
-				thumbnail_key: null,
+				byte_size: 7,
 			},
 		],
 	};
@@ -102,7 +110,24 @@ const setup = (authorization: TenantDataExportAuthorization) => {
 			authorize: async () => authorization,
 		}),
 	);
-	return { app, storage, auditLogs };
+	return { app, storage, auditLogs, dataExports, tables };
+};
+
+/** Runs the steps a scheduled run would run, until the export is ready. */
+const prepare = async (setupResult: ReturnType<typeof setup>) => {
+	const { dataExports, tables, storage } = setupResult;
+	const deps = {
+		tenantData: asTenantData(new InMemoryTenantData(tables)),
+		dataExports,
+		objectStorage: asObjectStorage(storage),
+		clock: new FixedClock("2026-12-28T00:00:00.000Z"),
+	};
+	let current: TenantDataExport | undefined = dataExports.exports[0];
+	for (let i = 0; i < 1000 && current?.status === "preparing"; i++) {
+		const result = await TenantDataExportStep(deps, current);
+		current = result.dataExport;
+	}
+	expect(current?.status).toBe("ready");
 };
 
 const allowed: TenantDataExportAuthorization = {
@@ -112,24 +137,65 @@ const allowed: TenantDataExportAuthorization = {
 };
 
 describe("tenant data export routes", () => {
-	it("creates an export after the contract ended and lists only the tenant's exports", async () => {
-		const { app } = setup(allowed);
-		const created = await app.request("/api/tenant/data-exports", {
+	it("creates an export as preparing and lists only the tenant's exports", async () => {
+		const setupResult = setup(allowed);
+		const created = await setupResult.app.request("/api/tenant/data-exports", {
 			method: "POST",
 		});
 		expect(created.status).toBe(201);
-		const list = await app.request("/api/tenant/data-exports");
-		const body = (await list.json()) as { items: { id: string }[] };
-		expect(body.items.map((item) => item.id)).toEqual(["export-1"]);
+		expect(await created.json()).toEqual(
+			expect.objectContaining({ id: "export-1", status: "preparing" }),
+		);
+		const list = await setupResult.app.request("/api/tenant/data-exports");
+		const body = (await list.json()) as {
+			items: { id: string; status: string }[];
+		};
+		expect(body.items).toEqual([
+			expect.objectContaining({ id: "export-1", status: "preparing" }),
+		]);
 	});
 
-	it("keeps other tenants' rows and secrets out of the downloaded export", async () => {
+	it("refuses the download and the file list while the export is preparing", async () => {
 		const { app } = setup(allowed);
 		await app.request("/api/tenant/data-exports", { method: "POST" });
 		const download = await app.request(
 			"/api/tenant/data-exports/export-1/download",
 		);
+		expect(download.status).toBe(409);
+		const files = await app.request("/api/tenant/data-exports/export-1/files");
+		expect(files.status).toBe(409);
+	});
+
+	it("runs one step in the background after the response when the host allows it", async () => {
+		const setupResult = setup(allowed);
+		const background: Promise<unknown>[] = [];
+		const created = await setupResult.app.request(
+			"/api/tenant/data-exports",
+			{ method: "POST" },
+			undefined,
+			{
+				waitUntil: (promise: Promise<unknown>) => background.push(promise),
+				passThroughOnException: () => {},
+			} as unknown as ExecutionContext,
+		);
+		expect(created.status).toBe(201);
+		expect(background.length).toBe(1);
+		await Promise.all(background);
+		expect(setupResult.dataExports.exports[0]?.progress.bodySequence).toBe(1);
+		expect(setupResult.dataExports.exports[0]?.status).toBe("preparing");
+	});
+
+	it("keeps other tenants' rows and secrets out of the downloaded export", async () => {
+		const setupResult = setup(allowed);
+		await setupResult.app.request("/api/tenant/data-exports", {
+			method: "POST",
+		});
+		await prepare(setupResult);
+		const download = await setupResult.app.request(
+			"/api/tenant/data-exports/export-1/download",
+		);
 		expect(download.status).toBe(200);
+		expect(download.headers.get("content-type")).toBe("application/json");
 		const text = await download.text();
 		expect(text).toContain("PASSAGE-A");
 		for (const leaked of [
@@ -142,14 +208,22 @@ describe("tenant data export routes", () => {
 			"r-b.webm",
 		])
 			expect(text).not.toContain(leaked);
+		expect(JSON.parse(text)).toEqual(
+			expect.objectContaining({ tenantId: "tenant-a" }),
+		);
 	});
 
 	it("records each download of an export in the audit log", async () => {
-		const { app, auditLogs } = setup(allowed);
-		await app.request("/api/tenant/data-exports", { method: "POST" });
-		await app.request("/api/tenant/data-exports/export-1/download");
+		const setupResult = setup(allowed);
+		await setupResult.app.request("/api/tenant/data-exports", {
+			method: "POST",
+		});
+		await prepare(setupResult);
+		await setupResult.app.request("/api/tenant/data-exports/export-1/download");
 		expect(
-			auditLogs.logs.filter((log) => log.action === "dataExportDownload"),
+			setupResult.auditLogs.logs.filter(
+				(log) => log.action === "dataExportDownload",
+			),
 		).toEqual([
 			expect.objectContaining({
 				action: "dataExportDownload",
@@ -160,8 +234,10 @@ describe("tenant data export routes", () => {
 	});
 
 	it("downloads one listed file by index and refuses an index outside the manifest", async () => {
-		const { app } = setup(allowed);
+		const setupResult = setup(allowed);
+		const { app } = setupResult;
 		await app.request("/api/tenant/data-exports", { method: "POST" });
+		await prepare(setupResult);
 		const listed = await app.request("/api/tenant/data-exports/export-1/files");
 		expect(await listed.json()).toEqual({
 			items: [{ index: 0, name: "r-a.webm", sizeBytes: 7 }],

@@ -7,6 +7,7 @@ import { DEFAULT_RETENTION_DAYS } from "../../../domain/entity/Tenant";
 import { PERMISSION_KEYS } from "../../../domain/entity/Permission";
 import {
 	tenantDataExportExpiresAtIso,
+	initialTenantDataExportProgress,
 	type TenantDataExport,
 } from "../../../domain/entity/TenantDataExport";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
@@ -457,9 +458,11 @@ describe("account security flow", () => {
 			tenantId: TENANT_B,
 			requestedByUserId: USER_B,
 			status: "ready",
-			objectKey: "exports/tenant-b.zip",
 			requestedAtIso: START_ISO,
 			expiresAtIso: tenantDataExportExpiresAtIso(START_ISO),
+			progress: initialTenantDataExportProgress,
+			failureCount: 0,
+			leaseUntilIso: null,
 		};
 		await new D1TenantDataExportRepository(flow.db).save(dataExport);
 

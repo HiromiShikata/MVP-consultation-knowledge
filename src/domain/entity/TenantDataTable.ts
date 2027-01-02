@@ -84,6 +84,14 @@ const questionAnswerLink = (table: string): TenantLinkedTable => ({
  */
 export const TENANT_LINKED_TABLES: TenantLinkedTable[] = [
 	{
+		table: "tenant_export_parts",
+		link: {
+			column: "export_id",
+			parentTable: "tenant_data_exports",
+			parentColumn: "id",
+		},
+	},
+	{
 		table: "consultation_passage_masks",
 		link: {
 			column: "passage_id",
@@ -170,6 +178,28 @@ export const TENANT_STORED_OBJECT_COLUMNS: TenantStoredObjectColumns[] = [
 	{ table: "consultation_recording_chunks", columns: ["object_key"] },
 	{ table: "consultation_screen_captures", columns: ["object_key"] },
 	{ table: "tenant_data_exports", columns: ["object_key"] },
+	{ table: "tenant_export_parts", columns: ["object_key"] },
+];
+/**
+ * Stored files that a data export lists, with the table column holding the key
+ * and the column holding the stored size (null when the table keeps none).
+ * Rows are read in rowid order, so a long list is read in pages.
+ */
+export const TENANT_EXPORT_FILE_SOURCES: {
+	table: string;
+	keyColumn: string;
+	sizeColumn: string | null;
+}[] = [
+	{
+		table: "consultation_recording_chunks",
+		keyColumn: "object_key",
+		sizeColumn: "byte_size",
+	},
+	{
+		table: "consultation_screen_captures",
+		keyColumn: "object_key",
+		sizeColumn: "byte_size",
+	},
 ];
 
 /**

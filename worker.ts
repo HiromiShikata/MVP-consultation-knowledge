@@ -1,5 +1,6 @@
 import type {
 	D1Database,
+	ExecutionContext,
 	Fetcher,
 	R2Bucket,
 	ScheduledController,
@@ -53,6 +54,7 @@ import {
 	type KnowledgeWorkerEnvironment,
 } from "./src/adapter/endpoint/worker/createKnowledgeExtraDeps";
 import { runScheduledWork } from "./src/adapter/endpoint/worker/runScheduledWork";
+import { drainTenantDataExports } from "./src/adapter/endpoint/worker/drainTenantDataExports";
 
 type Bindings = {
 	DB: D1Database;
@@ -191,10 +193,14 @@ function createDeps(env: WorkerEnvironment): AppDeps {
 }
 
 const handler = {
-	async fetch(request: Request, env: WorkerEnvironment) {
+	async fetch(request: Request, env: WorkerEnvironment, ctx: ExecutionContext) {
 		if (new URL(request.url).pathname.startsWith("/api/")) {
 			const extra = await createKnowledgeExtraDeps(env, new Date());
-			return createKnowledgeApp(createDeps(env), extra).fetch(request);
+			return createKnowledgeApp(createDeps(env), extra).fetch(
+				request,
+				env,
+				ctx,
+			);
 		}
 		const assetUrl = new URL(request.url);
 		assetUrl.pathname = "/";
@@ -210,6 +216,13 @@ const handler = {
 					5,
 					new Date().toISOString(),
 				);
+			try {
+				await drainTenantDataExports(
+					await createKnowledgeExtraDeps(env, new Date()),
+				);
+			} catch (error) {
+				console.error("tenantDataExportDrainFailed", error);
+			}
 			return;
 		}
 		const deps = createDeps(env);
