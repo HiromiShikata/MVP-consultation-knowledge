@@ -76,13 +76,15 @@ type ReferenceState = {
 	status: string;
 };
 
+type Planned = {
+	row: OutboxRow;
+	record: EvidenceVectorRecord | null;
+	storedVector: string | null;
+};
+
 /**
  * Brings the Vectorize evidence index in line with D1. Triggers in migration
  * 0021 queue each passage whose indexed state may have changed. The drain
- * reads the current D1 state of each queued passage and upserts or deletes it
- * in the index, then removes the queue rows it applied; a failed index write
- * leaves its rows queued and counts them as failed, so a later drain retries.
- * The backfill queues every stored embedding once, page by page.
  */
 export class D1EvidenceVectorSync {
 	constructor(
@@ -147,30 +149,50 @@ export class D1EvidenceVectorSync {
 			.all<OutboxRow>();
 		if (rows.length === 0) return { drained: 0, failed: 0 };
 
-		const upserts: EvidenceVectorRecord[] = [];
-		const deletes = new Map<string, string[]>();
-		const seen = new Set<string>();
-		const dueTenants = new Map<string, boolean>();
-		for (const row of rows) {
-			const key = `${row.kind}:${row.passage_id}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			const due =
-				nowIso !== undefined &&
-				(await this.isDueForDeletion(row.tenant_id, nowIso, dueTenants));
-			const record = due ? null : await this.currentRecord(row);
-			if (record !== null) upserts.push(record);
-			else
-				deletes.set(row.tenant_id, [
-					...(deletes.get(row.tenant_id) ?? []),
-					row.passage_id,
-				]);
-		}
-
 		try {
+			const planned: Planned[] = [];
+			const deletes = new Map<string, string[]>();
+			const seen = new Set<string>();
+			const dueTenants = new Map<string, boolean>();
+			for (const row of rows) {
+				const key = `${row.kind}:${row.passage_id}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				const due =
+					nowIso !== undefined &&
+					(await this.isDueForDeletion(row.tenant_id, nowIso, dueTenants));
+				const plan = due ? null : await this.planRow(row);
+				if (plan !== null) planned.push(plan);
+				else
+					deletes.set(row.tenant_id, [
+						...(deletes.get(row.tenant_id) ?? []),
+						row.passage_id,
+					]);
+			}
+
+			const missing = planned
+				.filter((item) => item.storedVector === null)
+				.map((item) => item.row.passage_id);
+			const indexed = await this.index.fetchValues(missing);
+			const upserts: EvidenceVectorRecord[] = [];
+			const cleared: Planned[] = [];
+			for (const item of planned) {
+				const values =
+					item.storedVector !== null
+						? parseVector(item.storedVector)
+						: indexed.get(item.row.passage_id);
+				if (values === undefined)
+					throw new Error(
+						`evidence vector ${item.row.passage_id} is neither in D1 nor in the index`,
+					);
+				upserts.push({ ...(item.record as EvidenceVectorRecord), values });
+				if (item.storedVector !== null) cleared.push(item);
+			}
+
 			if (upserts.length > 0) await this.index.upsert(upserts);
 			for (const [namespace, ids] of deletes)
 				await this.index.deleteByIds(namespace, ids);
+			for (const item of cleared) await this.clearStoredVector(item);
 		} catch {
 			await this.changeRows(
 				"UPDATE evidence_vector_outbox SET attempts = attempts + 1 WHERE id IN",
@@ -221,29 +243,28 @@ export class D1EvidenceVectorSync {
 		return due;
 	}
 
-	/** The record the index should hold for a passage now, or null when it should hold none. */
-	private async currentRecord(
-		row: OutboxRow,
-	): Promise<EvidenceVectorRecord | null> {
+	private async planRow(row: OutboxRow): Promise<Planned | null> {
 		if (row.kind === "consultationPassage") {
 			const state = await this.database
 				.prepare(CONSULTATION_STATE_SQL)
 				.bind(row.passage_id)
 				.first<ConsultationState>();
-			if (
-				state === null ||
-				state.status !== "confirmed" ||
-				state.purged_at !== null
-			)
-				return null;
+			if (state === null || state.purged_at !== null) return null;
+			const confirmed = state.status === "confirmed";
 			return {
-				id: row.passage_id,
-				namespace: state.tenant_id,
-				values: parseVector(state.vector_json),
-				metadata: {
-					kind: row.kind,
-					organizationId: state.organization_id,
-					assigneeUserId: state.assignee_user_id ?? "",
+				row,
+				storedVector: state.vector_json === "" ? null : state.vector_json,
+				record: {
+					id: row.passage_id,
+					namespace: state.tenant_id,
+					values: [],
+					metadata: {
+						kind: confirmed
+							? "consultationPassage"
+							: "consultationPassageWithdrawn",
+						organizationId: state.organization_id,
+						assigneeUserId: state.assignee_user_id ?? "",
+					},
 				},
 			};
 		}
@@ -251,17 +272,37 @@ export class D1EvidenceVectorSync {
 			.prepare(REFERENCE_STATE_SQL)
 			.bind(row.passage_id)
 			.first<ReferenceState>();
-		if (state === null || state.status !== "valid") return null;
+		if (state === null) return null;
+		const valid = state.status === "valid";
 		return {
-			id: row.passage_id,
-			namespace: state.tenant_id,
-			values: parseVector(state.vector_json),
-			metadata: {
-				kind: row.kind,
-				organizationId: state.organization_id,
-				sharedToChildOrganizations: state.shared === 1,
+			row,
+			storedVector: state.vector_json === "" ? null : state.vector_json,
+			record: {
+				id: row.passage_id,
+				namespace: state.tenant_id,
+				values: [],
+				metadata: {
+					kind: valid
+						? "referenceDocumentPassage"
+						: "referenceDocumentPassageWithdrawn",
+					organizationId: state.organization_id,
+					sharedToChildOrganizations: state.shared === 1,
+				},
 			},
 		};
+	}
+
+	private async clearStoredVector(item: Planned): Promise<void> {
+		const table =
+			item.row.kind === "consultationPassage"
+				? "consultation_passage_embeddings"
+				: "reference_document_passage_embeddings";
+		await this.database
+			.prepare(
+				`UPDATE ${table} SET vector_json = '' WHERE passage_id = ? AND vector_json = ?`,
+			)
+			.bind(item.row.passage_id, item.storedVector)
+			.run();
 	}
 
 	private async changeRows(

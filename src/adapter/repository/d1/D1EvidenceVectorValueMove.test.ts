@@ -4,8 +4,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deletionScheduledAtIsoOf } from "../../../domain/entity/TenantDataTable";
 import { TenantDataPurge } from "../../../domain/usecase/TenantDataPurge";
+import type { QuestionCaller } from "../../../domain/usecase/questionPorts";
 import { FixedClock } from "../../../domain/usecase/testDoubles";
 import { InMemoryEvidenceVectorIndex } from "../../vectorize/InMemoryEvidenceVectorIndex";
+import { D1EvidenceCandidateSearch } from "./D1EvidenceCandidateSearch";
 import { D1EvidenceVectorSync } from "./D1EvidenceVectorSync";
 import { D1TenantDataRepository } from "./D1TenantDataRepository";
 import { createNodeSqliteDatabase } from "./nodeSqliteDatabase";
@@ -43,7 +45,12 @@ const seedConsultation = (
 		.prepare(
 			"INSERT INTO users (id, tenant_id, name, email, password_hash, status, organization_id, created_at) VALUES (?, ?, 'user', ?, 'hash', 'active', ?, '2026-01-01T00:00:00.000Z')",
 		)
-		.run(`${tenantId}-user`, tenantId, `${tenantId}@example.test`, `${tenantId}-org`);
+		.run(
+			`${tenantId}-user`,
+			tenantId,
+			`${tenantId}@example.test`,
+			`${tenantId}-org`,
+		);
 	database
 		.prepare(
 			"INSERT INTO consultations (id, tenant_id, organization_id, assignee_user_id, title, scheduled_at, planned_microphone, planned_capture_source, status, created_by_user_id, created_at, retention_until_at, confirmed_at, confirmed_by_user_id) VALUES (?, ?, ?, ?, 'talk', '2026-01-01', 'builtin', 'fullScreen', 'confirmed', ?, '2026-01-01', '2029-01-01', '2026-01-02', ?)",
@@ -249,17 +256,28 @@ describe("evidence vector values moved to the index", () => {
 			});
 
 		const runs: number[] = [];
-		for (let run = 0; run < 50; run++) {
+		for (let run = 0; run < 500; run++) {
 			await purge();
 			runs.push(1);
 			const left = (
 				database
-					.prepare("SELECT count(*) AS count FROM tenants WHERE id = 'tenant-a'")
+					.prepare(
+						"SELECT count(*) AS count FROM tenants WHERE id = 'tenant-a'",
+					)
 					.get() as { count: number }
 			).count;
 			if (left === 0) break;
 		}
 		expect(runs.length).toBeGreaterThan(1);
+		expect(
+			(
+				database
+					.prepare(
+						"SELECT count(*) AS count FROM tenants WHERE id = 'tenant-a'",
+					)
+					.get() as { count: number }
+			).count,
+		).toBe(0);
 
 		const rowsA = (
 			database
@@ -285,5 +303,43 @@ describe("evidence vector values moved to the index", () => {
 			[...index.records.values()].filter((r) => r.namespace === "tenant-b")
 				.length,
 		).toBe(5);
+	});
+
+	it("a question still finds its passages after the index holds their values, with the index similarity and no D1 vector", async () => {
+		const database = createDatabase();
+		seedTenant(database, "tenant-a", "active", 3);
+		database
+			.prepare(
+				"UPDATE consultation_passage_embeddings SET vector_json = '[0,1]' WHERE passage_id = 'tenant-a-p2'",
+			)
+			.run();
+		const index = new InMemoryEvidenceVectorIndex();
+		await drainAll(database, index);
+
+		const caller: QuestionCaller = {
+			tenantId: "tenant-a",
+			userId: "tenant-a-user",
+			askScope: { kind: "all" },
+			canViewScreenCaptures: false,
+			organizations: [],
+		};
+		const found = await new D1EvidenceCandidateSearch(
+			createNodeSqliteDatabase(database),
+			index,
+		).searchCandidates("tenant-a", caller, [1, 0]);
+
+		const similarityOf = (passageId: string) =>
+			found.find((candidate) => candidate.passageId === passageId)?.similarity;
+		expect(found.map((candidate) => candidate.passageId).sort()).toEqual([
+			"tenant-a-p1",
+			"tenant-a-p2",
+			"tenant-a-p3",
+		]);
+		expect(similarityOf("tenant-a-p1")).toBe(1);
+		expect(similarityOf("tenant-a-p2")).toBe(0);
+		expect(similarityOf("tenant-a-p3")).toBe(1);
+		expect(found.every((candidate) => candidate.vector === undefined)).toBe(
+			true,
+		);
 	});
 });

@@ -203,9 +203,9 @@ function recordingIndex(index: InMemoryEvidenceVectorIndex) {
 		upsert: (records) => index.upsert(records),
 		deleteByIds: (namespace, ids) => index.deleteByIds(namespace, ids),
 		query: async (input) => {
-			const ids = await index.query(input);
-			for (const id of ids) returned.add(id);
-			return ids;
+			const matches = await index.query(input);
+			for (const match of matches) returned.add(match.id);
+			return matches;
 		},
 	};
 	return { index: wrapped, returned };

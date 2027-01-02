@@ -10,7 +10,17 @@ export type EvidenceVectorMetadata =
 			assigneeUserId: string;
 	  }
 	| {
+			kind: "consultationPassageWithdrawn";
+			organizationId: string;
+			assigneeUserId: string;
+	  }
+	| {
 			kind: "referenceDocumentPassage";
+			organizationId: string;
+			sharedToChildOrganizations: boolean;
+	  }
+	| {
+			kind: "referenceDocumentPassageWithdrawn";
 			organizationId: string;
 			sharedToChildOrganizations: boolean;
 	  };
@@ -29,14 +39,16 @@ export type EvidenceVectorFilterValue =
 /** The keys are ANDed. */
 export type EvidenceVectorFilter = Record<string, EvidenceVectorFilterValue>;
 
+export type EvidenceVectorMatch = { id: string; score: number };
+
 export interface EvidenceVectorIndex {
 	upsert(records: EvidenceVectorRecord[]): Promise<void>;
 	deleteByIds(namespace: string, ids: string[]): Promise<void>;
-	/** Returns the matched ids, best first. */
 	query(input: {
 		namespace: string;
 		vector: number[];
 		topK: number;
 		filter: EvidenceVectorFilter;
-	}): Promise<string[]>;
+	}): Promise<EvidenceVectorMatch[]>;
+	fetchValues(ids: string[]): Promise<Map<string, number[]>>;
 }

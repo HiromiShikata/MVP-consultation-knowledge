@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { TenantDataRepository } from "./adapter-interface/repository/TenantDataRepository";
+import type {
+	EvidenceVectorBatch,
+	TenantDataRepository,
+} from "./adapter-interface/repository/TenantDataRepository";
 import type {
 	EvidenceVectorIndex,
 	EvidenceVectorRecord,
@@ -9,22 +12,22 @@ import { TenantDataPurge } from "./TenantDataPurge";
 type PurgeCall =
 	| ["listTenantIdsDueForDeletion", string]
 	| ["listObjectKeys", string]
-	| ["deleteObject", string]
-	| ["listEvidenceVectorPassageIds", string]
+	| ["listEvidenceVectorBatch", string, number]
+	| ["deleteEvidenceVectorBatch", string, string[]]
 	| ["deleteByIds", string, string[]]
 	| ["listUserEmails", string]
 	| ["listUserEmailsOfOtherTenants", string, string[]]
 	| ["deleteEmailVerifications", string[]]
-	| ["deleteAllRows", string];
+	| ["deleteRowsBatch", string, string, number];
 
 class FakeTenantDataRepository implements TenantDataRepository {
 	readonly calls: PurgeCall[] = [];
 	private readonly dueTenantIds: string[];
-	private readonly passageIds: string[];
+	private pendingPassageIds: string[];
 
 	constructor(dueTenantIds: string[], passageIds: string[]) {
 		this.dueTenantIds = dueTenantIds;
-		this.passageIds = passageIds;
+		this.pendingPassageIds = passageIds;
 	}
 
 	async listTenantIdsDueForDeletion(nowIso: string): Promise<string[]> {
@@ -41,9 +44,25 @@ class FakeTenantDataRepository implements TenantDataRepository {
 		return [];
 	}
 
-	async listEvidenceVectorPassageIds(tenantId: string): Promise<string[]> {
-		this.calls.push(["listEvidenceVectorPassageIds", tenantId]);
-		return this.passageIds;
+	async listEvidenceVectorBatch(
+		tenantId: string,
+		limit: number,
+	): Promise<EvidenceVectorBatch | null> {
+		this.calls.push(["listEvidenceVectorBatch", tenantId, limit]);
+		if (this.pendingPassageIds.length === 0) return null;
+		return {
+			source: "consultationEmbedding",
+			passageIds: this.pendingPassageIds,
+			lastRowId: 1,
+		};
+	}
+
+	async deleteEvidenceVectorBatch(
+		tenantId: string,
+		batch: EvidenceVectorBatch,
+	): Promise<void> {
+		this.calls.push(["deleteEvidenceVectorBatch", tenantId, batch.passageIds]);
+		this.pendingPassageIds = [];
 	}
 
 	async listUserEmails(tenantId: string): Promise<string[]> {
@@ -63,8 +82,13 @@ class FakeTenantDataRepository implements TenantDataRepository {
 		this.calls.push(["deleteEmailVerifications", emails]);
 	}
 
-	async deleteAllRows(tenantId: string): Promise<void> {
-		this.calls.push(["deleteAllRows", tenantId]);
+	async deleteRowsBatch(
+		tenantId: string,
+		table: string,
+		limit: number,
+	): Promise<number> {
+		this.calls.push(["deleteRowsBatch", tenantId, table, limit]);
+		return 0;
 	}
 }
 
@@ -88,8 +112,12 @@ class FakeEvidenceVectorIndex implements EvidenceVectorIndex {
 		vector: number[];
 		topK: number;
 		filter: Record<string, string | number | boolean | { $in: string[] }>;
-	}): Promise<string[]> {
+	}): Promise<{ id: string; score: number }[]> {
 		return [];
+	}
+
+	async fetchValues(_ids: string[]): Promise<Map<string, number[]>> {
+		return new Map();
 	}
 }
 
@@ -104,6 +132,9 @@ const runPurge = (
 		evidenceVectors,
 	});
 
+const rowDeletions = (calls: PurgeCall[]) =>
+	calls.filter((call) => call[0] === "deleteRowsBatch");
+
 describe("TenantDataPurge evidence vectors", () => {
 	it("removes the tenant's evidence vectors before deleting its rows", async () => {
 		const tenantData = new FakeTenantDataRepository(
@@ -116,11 +147,11 @@ describe("TenantDataPurge evidence vectors", () => {
 		await runPurge(tenantData, index);
 
 		expect(calls.findIndex((call) => call[0] === "deleteByIds")).toBeLessThan(
-			calls.findIndex((call) => call[0] === "deleteAllRows"),
+			calls.findIndex((call) => call[0] === "deleteRowsBatch"),
 		);
 	});
 
-	it("asks the index to delete only the ids this tenant's repository lists, under its own namespace", async () => {
+	it("asks the index to delete only the ids of the batch, under the tenant's namespace", async () => {
 		const tenantData = new FakeTenantDataRepository(
 			["tenant-a"],
 			["tenant-a-passage-1", "tenant-a-passage-2"],
@@ -147,17 +178,18 @@ describe("TenantDataPurge evidence vectors", () => {
 		await expect(runPurge(tenantData, index)).rejects.toBeInstanceOf(
 			AggregateError,
 		);
-		expect(tenantData.calls.some((call) => call[0] === "deleteAllRows")).toBe(
-			false,
-		);
+		expect(rowDeletions(tenantData.calls)).toEqual([]);
 
 		index.failDeletes = false;
 		expect((await runPurge(tenantData, index)).purgedTenantIds).toEqual([
 			"tenant-a",
 		]);
-		expect(
-			tenantData.calls.filter((call) => call[0] === "deleteAllRows"),
-		).toEqual([["deleteAllRows", "tenant-a"]]);
+		expect(rowDeletions(tenantData.calls).at(-1)).toEqual([
+			"deleteRowsBatch",
+			"tenant-a",
+			"tenants",
+			1000,
+		]);
 	});
 
 	it("does not touch the index when no evidence vector index is given", async () => {
@@ -171,6 +203,11 @@ describe("TenantDataPurge evidence vectors", () => {
 		expect(tenantData.calls.some((call) => call[0] === "deleteByIds")).toBe(
 			false,
 		);
-		expect(tenantData.calls).toContainEqual(["deleteAllRows", "tenant-a"]);
+		expect(rowDeletions(tenantData.calls).at(-1)).toEqual([
+			"deleteRowsBatch",
+			"tenant-a",
+			"tenants",
+			1000,
+		]);
 	});
 });

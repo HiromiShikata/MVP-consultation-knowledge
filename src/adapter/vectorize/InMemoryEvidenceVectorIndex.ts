@@ -2,6 +2,7 @@ import type {
 	EvidenceVectorFilter,
 	EvidenceVectorFilterValue,
 	EvidenceVectorIndex,
+	EvidenceVectorMatch,
 	EvidenceVectorRecord,
 } from "../../domain/usecase/evidenceVectorIndex";
 
@@ -73,7 +74,7 @@ export class InMemoryEvidenceVectorIndex implements EvidenceVectorIndex {
 		vector: number[];
 		topK: number;
 		filter: EvidenceVectorFilter;
-	}): Promise<string[]> {
+	}): Promise<EvidenceVectorMatch[]> {
 		this.queryCount += 1;
 		this.maxTopKSeen = Math.max(this.maxTopKSeen, input.topK);
 		const scored: { id: string; score: number }[] = [];
@@ -91,7 +92,15 @@ export class InMemoryEvidenceVectorIndex implements EvidenceVectorIndex {
 					? right.score - left.score
 					: left.id.localeCompare(right.id),
 			)
-			.slice(0, input.topK)
-			.map((item) => item.id);
+			.slice(0, input.topK);
+	}
+
+	async fetchValues(ids: string[]): Promise<Map<string, number[]>> {
+		const values = new Map<string, number[]>();
+		for (const id of ids) {
+			const record = this.records.get(id);
+			if (record !== undefined) values.set(id, record.values);
+		}
+		return values;
 	}
 }

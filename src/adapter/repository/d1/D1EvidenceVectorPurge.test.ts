@@ -234,7 +234,7 @@ describe("TenantDataPurge and D1EvidenceVectorSync", () => {
 			expect(
 				count(
 					database,
-					"SELECT COUNT(*) AS count FROM evidence_vector_outbox WHERE tenant_id = ?",
+					"SELECT COUNT(*) AS count FROM consultation_passage_embeddings e JOIN consultations c ON c.id = e.consultation_id WHERE c.tenant_id = ?",
 					"tenant-a",
 				),
 			).toBeGreaterThan(0);

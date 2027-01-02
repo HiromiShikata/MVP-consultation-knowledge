@@ -18,8 +18,6 @@ const PASSAGE_IDS_PER_READ = 40;
  * candidate of the tenant, as before. With an index it asks Vectorize for the
  * passages that match each visibility group (at most four queries, each with a
  * topK of 100), then re-reads only those passages from D1, so the rows read
- * grow with the result and not with the number of recordings. The caller still
- * applies the exact visibility rule to the result.
  */
 export class D1EvidenceCandidateSearch {
 	constructor(
@@ -34,21 +32,34 @@ export class D1EvidenceCandidateSearch {
 	): Promise<EvidenceCandidate[]> {
 		if (this.index === undefined)
 			return listCandidatesFrom(this.database, tenantId, null);
-		const passageIds = new Set<string>();
+		const similarities = new Map<string, number>();
 		for (const filter of evidenceVectorFilterGroups(caller)) {
-			const ids = await this.index.query({
+			const matches = await this.index.query({
 				namespace: tenantId,
 				vector: queryVector,
 				topK: EVIDENCE_VECTOR_TOP_K,
 				filter,
 			});
-			for (const id of ids) passageIds.add(id);
+			for (const match of matches)
+				similarities.set(
+					match.id,
+					Math.max(similarities.get(match.id) ?? match.score, match.score),
+				);
 		}
 		const candidates: EvidenceCandidate[] = [];
-		for (const chunk of chunkValues([...passageIds], PASSAGE_IDS_PER_READ))
-			candidates.push(
-				...(await listCandidatesFrom(this.database, tenantId, chunk)),
-			);
+		for (const chunk of chunkValues(
+			[...similarities.keys()],
+			PASSAGE_IDS_PER_READ,
+		))
+			for (const candidate of await listCandidatesFrom(
+				this.database,
+				tenantId,
+				chunk,
+			))
+				candidates.push({
+					...candidate,
+					similarity: similarities.get(candidate.passageId),
+				});
 		return candidates;
 	}
 }

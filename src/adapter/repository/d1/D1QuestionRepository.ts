@@ -595,6 +595,9 @@ const candidateIdFilter = (passageIds: readonly string[] | null): string =>
 		? ""
 		: ` AND p.id IN (${inListPlaceholders(passageIds.length)})`;
 
+const vectorFields = (json: string): { vector?: number[] } =>
+	json === "" ? {} : { vector: parseVector(json) };
+
 /**
  * Reads evidence candidates with their current D1 state. With passageIds
  * null every candidate of the tenant is read; otherwise only the named
@@ -649,7 +652,7 @@ export async function listCandidatesFrom(
 				parentId: row.parent_id,
 				recordedAt: row.recorded_at,
 				text: row.text,
-				vector: parseVector(row.vector_json),
+				...vectorFields(row.vector_json),
 				trustSource: {
 					kind: "statement",
 					experienceYears: experienceYearsAt(
@@ -671,7 +674,7 @@ export async function listCandidatesFrom(
 			parentId: row.parent_id,
 			recordedAt: row.recorded_at,
 			text: row.text,
-			vector: parseVector(row.vector_json),
+			...vectorFields(row.vector_json),
 			trustSource: {
 				kind: "document",
 				isCurrentVersion: currentVersionOf(row.is_current_version),
