@@ -43,6 +43,7 @@ async function authenticatedApp() {
 		newInvitationToken: () => "invitation",
 		hashToken: async (value) => `hash:${value}`,
 		hashPassword: async (value) => `password:${value}`,
+		loginRateLimits: { disabledForLocalDevelopment: true },
 		verifyPassword: async (value, hashed) => hashed === `password:${value}`,
 	};
 	const app = new Hono();
@@ -50,7 +51,10 @@ async function authenticatedApp() {
 	app.route("/api", createReferenceDocumentRoutes(deps));
 	const login = await app.request("/api/login", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": "203.0.113.10",
+		},
 		body: JSON.stringify({ email: ownerUser.email, password }),
 	});
 	const cookie = (login.headers.get("set-cookie") ?? "").match(

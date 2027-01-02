@@ -32,7 +32,10 @@ const viewerRole: Role = {
 const cookieFor = async (app: ReturnType<typeof makeApp>, email: string) => {
 	const response = await app.request("/api/login", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": "203.0.113.10",
+		},
 		body: JSON.stringify({ email, password }),
 	});
 	return response;
@@ -51,7 +54,10 @@ describe("foundation routes", () => {
 		const app = makeApp();
 		const wrong = await app.request("/api/login", {
 			method: "POST",
-			headers: { "content-type": "application/json" },
+			headers: {
+				"content-type": "application/json",
+				"cf-connecting-ip": "203.0.113.10",
+			},
 			body: JSON.stringify({
 				email: ownerUser.email,
 				password: "wrong-password",

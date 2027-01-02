@@ -81,6 +81,7 @@ export function createConsultationAppHarness() {
 		auditLogs: new D1TenantAuditLogRepository(db),
 		referenceDocuments: new D1ReferenceDocumentRepository(db),
 		clock: { nowIso: () => HARNESS_NOW },
+		loginRateLimits: { disabledForLocalDevelopment: true },
 		newSessionToken: () => "unused",
 		newInvitationToken: () => "unused",
 		hashToken: async (value: string) => `hash:${value}`,

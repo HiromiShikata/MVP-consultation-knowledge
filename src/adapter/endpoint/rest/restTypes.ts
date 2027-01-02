@@ -1,4 +1,5 @@
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { LoginRateLimits } from "./loginRateLimit";
 import type {
 	Clock,
 	InvitationRepository,
@@ -31,6 +32,7 @@ export type KnowledgeDeps = {
 	hashToken: (value: string) => Promise<string>;
 	hashPassword: (value: string) => Promise<string>;
 	verifyPassword: (value: string, hashed: string) => Promise<boolean>;
+	loginRateLimits: LoginRateLimits;
 };
 
 export type ErrorCode = string;
@@ -64,6 +66,9 @@ export const ERROR_STATUS: Record<string, ContentfulStatusCode> = {
 	invitationNotFound: 404,
 	invalidEmail: 422,
 	emailAlreadyRegistered: 409,
+	tooManyLoginAttempts: 429,
+	loginClientAddressUnavailable: 503,
+	loginRateLimitUnavailable: 503,
 };
 
 export type PublicUser = Pick<

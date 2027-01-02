@@ -2,10 +2,18 @@ import { Hono } from "hono";
 import { UserLogin } from "../../../domain/usecase/UserLogin";
 import { UserLogout } from "../../../domain/usecase/UserLogout";
 import { TenantAuditLogRecord } from "../../../domain/usecase/TenantAuditLogRecord";
+import { allowLoginAttempt, RateLimitUnavailableError } from "./loginRateLimit";
+import { logLoginAttempt } from "./loginAttemptLog";
 import { createAuth, errorResponse, readCookieToken, readJson } from "./auth";
 import type { KnowledgeDeps } from "./restTypes";
 
 export const SESSION_COOKIE_NAME = "knowledge_session";
+
+const loginAttemptTarget = async (deps: KnowledgeDeps, email: string) => {
+	const users = await deps.users.findAllByEmail(email);
+	if (users.length !== 1) return { userId: null, tenantId: null };
+	return { userId: users[0].id, tenantId: users[0].tenantId };
+};
 
 export function createAuthRoutes(deps: KnowledgeDeps) {
 	const routes = new Hono();
@@ -13,6 +21,48 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 
 	routes.post("/login", async (context) => {
 		const body = await readJson(context);
+		const email = String(body.email ?? "");
+		const clientAddress = context.req.header("cf-connecting-ip") ?? null;
+		if (clientAddress === null) {
+			logLoginAttempt({
+				at: deps.clock.nowIso(),
+				event: "loginUnavailable",
+				clientAddress: null,
+				...(await loginAttemptTarget(deps, email)),
+				reason: "clientAddressUnavailable",
+			});
+			return errorResponse(context, "loginClientAddressUnavailable", 503);
+		}
+		let allowed: boolean;
+		try {
+			allowed = await allowLoginAttempt(
+				deps.loginRateLimits,
+				clientAddress,
+				email,
+			);
+		} catch (error) {
+			if (error instanceof RateLimitUnavailableError) {
+				logLoginAttempt({
+					at: deps.clock.nowIso(),
+					event: "loginUnavailable",
+					clientAddress,
+					...(await loginAttemptTarget(deps, email)),
+					reason: "loginRateLimitUnavailable",
+				});
+				return errorResponse(context, "loginRateLimitUnavailable", 503);
+			}
+			throw error;
+		}
+		if (!allowed) {
+			logLoginAttempt({
+				at: deps.clock.nowIso(),
+				event: "loginRateLimited",
+				clientAddress,
+				...(await loginAttemptTarget(deps, email)),
+				reason: "tooManyLoginAttempts",
+			});
+			return errorResponse(context, "tooManyLoginAttempts", 429);
+		}
 		const result = await UserLogin(
 			{
 				users: deps.users,
@@ -25,11 +75,20 @@ export function createAuthRoutes(deps: KnowledgeDeps) {
 				isSuperAdmin: auth.userIsSuperAdmin,
 			},
 			{
-				email: String(body.email ?? ""),
+				email,
 				password: String(body.password ?? ""),
 			},
 		);
-		if (!result.ok) return errorResponse(context, result.reason);
+		if (!result.ok) {
+			logLoginAttempt({
+				at: deps.clock.nowIso(),
+				event: "loginFailed",
+				clientAddress,
+				...(await loginAttemptTarget(deps, email)),
+				reason: result.reason,
+			});
+			return errorResponse(context, result.reason);
+		}
 		await deps.users.recordLastLogin(result.userId, deps.clock.nowIso());
 		const user = await deps.users.findById(result.userId);
 		if (user)

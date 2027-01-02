@@ -171,6 +171,7 @@ function setup(
 		newInvitationToken: () => "unused",
 		hashToken: async (value: string) => `hash:${value}`,
 		hashPassword: async (value: string) => `password:${value}`,
+		loginRateLimits: { disabledForLocalDevelopment: true },
 		verifyPassword: async (value: string, hashed: string) =>
 			hashed === `password:${value}`,
 		consultationRepositories: recordingPortsOf(state),

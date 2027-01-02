@@ -127,6 +127,7 @@ describe("question PUT conflict response", () => {
 					newInvitationToken: () => "unused",
 					hashToken: async (value) => `hash:${value}`,
 					hashPassword: async (value) => value,
+					loginRateLimits: { disabledForLocalDevelopment: true },
 					verifyPassword: async () => false,
 					ai,
 					newId: () => "usage",

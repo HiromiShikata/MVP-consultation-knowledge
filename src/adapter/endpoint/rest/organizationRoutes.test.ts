@@ -36,7 +36,10 @@ const appWithCareManager = () =>
 const signedInAs = async (app: ReturnType<typeof makeApp>, email: string) => {
 	const response = await app.request("/api/login", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": "203.0.113.10",
+		},
 		body: JSON.stringify({ email, password }),
 	});
 	expect(response.status).toBe(200);
