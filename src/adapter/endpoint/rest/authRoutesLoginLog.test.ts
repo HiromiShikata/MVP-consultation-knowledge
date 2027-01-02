@@ -103,14 +103,17 @@ describe("POST /api/login failure logging", () => {
 				reason: "tooManyLoginAttempts",
 			},
 		},
-	])("$name", async ({ email, loginPassword, loginIp, loginIpUser, expected }) => {
-		const app = makeApp({
-			loginRateLimits: { loginIp, loginIpUser },
-		});
-		const { lines } = await loginAndCaptureLogs(app, email, loginPassword);
-		expect(lines).toHaveLength(1);
-		expect(JSON.parse(lines[0])).toEqual(expected);
-	});
+	])(
+		"$name",
+		async ({ email, loginPassword, loginIp, loginIpUser, expected }) => {
+			const app = makeApp({
+				loginRateLimits: { loginIp, loginIpUser },
+			});
+			const { lines } = await loginAndCaptureLogs(app, email, loginPassword);
+			expect(lines).toHaveLength(1);
+			expect(JSON.parse(lines[0])).toEqual(expected);
+		},
+	);
 
 	it("logs nothing for a correct password inside the limits", async () => {
 		const app = makeApp({
@@ -135,11 +138,7 @@ describe("POST /api/login failure logging", () => {
 				loginIpUser: bindingWith(true),
 			},
 		});
-		const unknown = await loginAndCaptureLogs(
-			app,
-			unknownEmail,
-			wrongPassword,
-		);
+		const unknown = await loginAndCaptureLogs(app, unknownEmail, wrongPassword);
 		const known = await loginAndCaptureLogs(
 			app,
 			ownerUser.email,
